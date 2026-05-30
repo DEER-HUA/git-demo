@@ -12,19 +12,18 @@ const Utils = {
     return {
       ...template,
       role,
-      refreshed: false,
-      currentEfficiency: template.efficiency,
-      currentFatigue: 0,
-      currentErrorRate: template.errorRate
+      refreshed: false
     };
   },
 
   // 生成福利卡池
   generateWelfareCards() {
+    // 过滤掉本局已使用过的 oncePerGame 卡
+    const pool = WELFARE_CARDS.filter(c => !c.oncePerGame || !store.usedOncePerGame.includes(c.id));
     const cards = [];
     const usedIds = new Set();
-    while (cards.length < 4) {
-      const card = WELFARE_CARDS[Math.floor(Math.random() * WELFARE_CARDS.length)];
+    while (cards.length < 4 && pool.length > usedIds.size) {
+      const card = pool[Math.floor(Math.random() * pool.length)];
       if (!usedIds.has(card.id)) {
         usedIds.add(card.id);
         cards.push({
@@ -47,6 +46,72 @@ const Utils = {
     } else {
       availableEvents = availableEvents.filter(e => !e.requireCulture);
     }
+
+    // 过滤需要高疲劳触发的事件（疲劳 < 60 时移除）
+    const devFatigue = store.departments.dev ? store.departments.dev.fatigue : 0;
+    if (devFatigue < 60) {
+      availableEvents = availableEvents.filter(e => !e.highFatigueTrigger);
+    }
+
+    // 过滤预算权重事件（预算越低概率越低，预算 < 10 时移除）
+    if (store.budget < 10) {
+      availableEvents = availableEvents.filter(e => !e.budgetWeighted);
+    }
+
+    // 特性影响负面事件概率
+    const auditTrait = store.team.audit ? store.team.audit.trait : '';
+    const devTrait = store.team.dev ? store.team.dev.trait : '';
+
+    // 完美主义（初级审计）：降低开发类负面事件概率×0.9（降低10%）
+    // 流程优化（中级审计）：负面事件概率降低程度减少（降低5%）
+    // 风险预警（高级审计）：不降低负面事件概率，但提前1周预知
+    let negativeEventModifier = 1;
+    if (auditTrait === '完美主义') {
+      negativeEventModifier *= 0.9; // 降低10%
+    } else if (auditTrait === '流程优化') {
+      negativeEventModifier *= 0.95; // 降低5%（程度减少）
+    }
+    // 风险预警不提供概率降低
+
+    // 经验丰富（中级开发）：开发类负面事件概率×0.85（降低15%）
+    if (devTrait === '经验丰富') {
+      negativeEventModifier *= 0.85;
+    }
+
+    // negativeEventChance：调整正面/负面事件权重
+    const negChance = (culture && culture.effects && culture.effects.negativeEventChance) || 0;
+    if (negChance !== 0) {
+      const roll = Math.random() * 100;
+      // 应用特性对负面事件概率的修改
+      const adjustedNegChance = negChance > 0 ? negChance * negativeEventModifier : negChance;
+      if (adjustedNegChance > 0 && roll < adjustedNegChance) {
+        // 偏向负面：从负面事件中选
+        const negatives = availableEvents.filter(e => e.type === 'negative');
+        if (negatives.length > 0) {
+          const event = negatives[Math.floor(Math.random() * negatives.length)];
+          return { ...event };
+        }
+      } else if (adjustedNegChance < 0 && roll < Math.abs(adjustedNegChance)) {
+        // 偏向正面：从正面事件中选
+        const positives = availableEvents.filter(e => e.type === 'positive');
+        if (positives.length > 0) {
+          const event = positives[Math.floor(Math.random() * positives.length)];
+          return { ...event };
+        }
+      }
+    }
+
+    // 用户至上文化：提高 good_review 事件出现概率
+    const goodReviewChance = (culture && culture.effects && culture.effects.goodReviewChance) || 0;
+    if (goodReviewChance > 0) {
+      const roll = Math.random() * 100;
+      if (roll < goodReviewChance) {
+        const goodReview = availableEvents.find(e => e.id === 'good_review');
+        if (goodReview) return { ...goodReview };
+      }
+    }
+
+    // 风险预警（高级审计）：预知下回合负面事件（在GameLogic.generateNewEvent中处理）
     const event = availableEvents[Math.floor(Math.random() * availableEvents.length)];
     return { ...event };
   },
@@ -62,11 +127,13 @@ const Utils = {
     return colors[quality] || '#fff';
   },
 
-  // 计算疲劳状态
+  // 计算疲劳状态（5档阶梯）
   getFatigueState(fatigue) {
-    if (fatigue >= 100) return { emoji: '💀', label: '崩溃', multiplier: 0 };
-    if (fatigue >= 80) return { emoji: '😫', label: '重度疲劳', multiplier: 0.5 };
-    if (fatigue >= 60) return { emoji: '😴', label: '轻度疲劳', multiplier: 0.8 };
-    return { emoji: '😊', label: '正常', multiplier: 1 };
+    if (fatigue > 100) return { emoji: '💀', label: '崩溃', multiplier: 0 };
+    if (fatigue >= 81) return { emoji: '😫', label: '重度疲劳', multiplier: 0.5 };
+    if (fatigue >= 61) return { emoji: '😴', label: '中度疲劳', multiplier: 0.7 };
+    if (fatigue >= 41) return { emoji: '😐', label: '轻微疲劳', multiplier: 0.9 };
+    if (fatigue >= 21) return { emoji: '😊', label: '正常', multiplier: 1 };
+    return { emoji: '⚡', label: '精力充沛', multiplier: 1.1 };
   }
 };

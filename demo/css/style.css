@@ -236,14 +236,16 @@ html, body {
 }
 
 .tutorial-highlight {
-  position: absolute;
+  position: fixed;  /* 改为 fixed，与 overlay 坐标系统一致 */
   border: 3px solid #fff;
-  box-shadow: 0 0 0 9999px rgba(0,0,0,0.6);
-  pointer-events: auto;
+  border-radius: 4px;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.6);  /* 创建遮罩效果 */
+  pointer-events: none;  /* 不阻挡点击 */
+  z-index: 2000;
 }
 
 .tutorial-tooltip {
-  position: absolute;
+  position: fixed;  /* 改为 fixed，与 overlay 坐标系统一致 */
   background: #fff;
   border: 2px solid #000;
   padding: 12px;

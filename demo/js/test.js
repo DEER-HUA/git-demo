@@ -139,8 +139,9 @@
       assert.ok(emp.quality, '员工有 quality');
       assert.equal(emp.role, 'dev', 'role 正确');
       assert.equal(emp.refreshed, false, 'refreshed 初始为 false');
-      assert.equal(emp.currentFatigue, 0, 'currentFatigue 初始为 0');
-      assert.equal(emp.currentErrorRate, emp.errorRate, 'currentErrorRate 等于 errorRate');
+      assert.ok(!emp.currentEfficiency, 'currentEfficiency 已移除');
+      assert.ok(!emp.currentFatigue, 'currentFatigue 已移除');
+      assert.ok(!emp.currentErrorRate, 'currentErrorRate 已移除');
     });
 
     it('generateEmployee("test") 生成测试岗位员工', function() {
@@ -310,7 +311,7 @@
 
     it('包含所有预定义福利卡', function() {
       const ids = WELFARE_CARDS.map(c => c.id);
-      const expectedIds = ['coffee', 'outing', 'flexible', 'training', 'gym', 'stock', 'hackathon', 'eggplant', 'safety_net'];
+      const expectedIds = ['coffee', 'outing', 'flexible', 'training', 'gym', 'stock', 'hackathon', 'safety_net'];
       expectedIds.forEach(id => {
         assert.ok(ids.includes(id), `包含 ${id}`);
       });

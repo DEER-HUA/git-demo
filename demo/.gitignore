@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+libs.zip
+
+# Test files
+verify_test.js
+package.json
+package-lock.json
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp
+*.log
+*.tmp
