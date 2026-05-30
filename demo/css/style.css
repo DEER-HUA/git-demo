@@ -1,0 +1,330 @@
+/* 全局样式 - 线框风格 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: #fff;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #000;
+}
+
+#app {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* 页面容器 */
+.page-container {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4%;
+  position: relative;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 100px; /* 底部留足空间 */
+}
+
+/* 游戏主界面专用 */
+.page-container.main-page {
+  justify-content: flex-start;
+  padding-top: 10px;
+}
+
+/* 线框卡片 */
+.wireframe-card {
+  border: 2px solid #000;
+  background: #fff;
+  border-radius: 0;
+  padding: 12px;
+  transition: all 0.2s ease;
+}
+
+.wireframe-card:hover {
+  background: #f5f5f5;
+}
+
+.wireframe-card.selected {
+  border: 3px solid #000;
+  background: #e8e8e8;
+}
+
+/* 线框按钮 */
+.wireframe-btn {
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  padding: 10px 20px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 120px;
+  text-align: center;
+  border-radius: 0;
+  font-family: inherit;
+}
+
+.wireframe-btn:hover {
+  background: #000;
+  color: #fff;
+}
+
+.wireframe-btn:disabled {
+  border-color: #999;
+  color: #999;
+  cursor: not-allowed;
+}
+
+.wireframe-btn:disabled:hover {
+  background: #fff;
+  color: #999;
+}
+
+/* 标题样式 */
+.page-title {
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.page-subtitle {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+/* 卡片网格 */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 600px;
+}
+
+/* 员工卡 */
+.employee-card {
+  border: 2px solid #000;
+  padding: 12px;
+  background: #fff;
+  position: relative;
+}
+
+.employee-card .quality-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #000;
+}
+
+.quality-white { background: #fff; }
+.quality-green { background: #90ee90; }
+.quality-yellow { background: #ffd700; }
+
+/* 部门卡 */
+.dept-card {
+  border: 2px solid #000;
+  padding: 12px;
+  background: #fff;
+  margin-bottom: 10px;
+}
+
+.dept-card .dept-title {
+  font-weight: bold;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #000;
+  padding-bottom: 4px;
+}
+
+/* 数据面板 */
+.data-panel {
+  border: 2px solid #000;
+  padding: 12px;
+  margin-bottom: 10px;
+  width: 100%;
+}
+
+.data-panel .panel-title {
+  font-weight: bold;
+  border-bottom: 1px solid #000;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+}
+
+/* 进度条 */
+.loc-bar-container {
+  width: 100%;
+  border: 2px solid #000;
+  height: 30px;
+  position: relative;
+  margin: 10px 0;
+  background: #fff;
+}
+
+.loc-bar-fill {
+  height: 100%;
+  background: #000;
+  transition: width 0.5s ease;
+}
+
+.loc-bar-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  white-space: nowrap;
+  color: #000;
+  mix-blend-mode: difference;
+  color: #fff;
+}
+
+/* 事件弹窗 */
+.event-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.event-modal-content {
+  background: #fff;
+  border: 3px solid #000;
+  padding: 20px;
+  max-width: 90%;
+  width: 350px;
+}
+
+/* 引导遮罩 */
+.tutorial-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2000;
+}
+
+.tutorial-darken {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.6);
+  pointer-events: auto;
+}
+
+.tutorial-highlight {
+  position: absolute;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.6);
+  pointer-events: auto;
+}
+
+.tutorial-tooltip {
+  position: absolute;
+  background: #fff;
+  border: 2px solid #000;
+  padding: 12px;
+  max-width: 280px;
+  font-size: 14px;
+  pointer-events: auto;
+  z-index: 2001;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+/* 福利卡 */
+.welfare-card {
+  border: 2px solid #000;
+  padding: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.welfare-card:hover {
+  background: #f0f0f0;
+}
+
+.welfare-card.active {
+  border: 3px solid #000;
+  background: #e8e8e8;
+}
+
+/* 响应式布局 */
+@media (max-width: 480px) {
+  .page-title {
+    font-size: 20px;
+  }
+
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wireframe-btn {
+    padding: 8px 16px;
+    font-size: 12px;
+  }
+}
+
+/* 游戏结束弹窗 */
+.game-over-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3000;
+}
+
+.game-over-content {
+  background: #fff;
+  border: 3px solid #000;
+  padding: 30px;
+  text-align: center;
+  max-width: 80%;
+}
+
+/* 像素风模拟 - 使用等宽字体 */
+.pixel-text {
+  font-family: 'Courier New', monospace;
+  letter-spacing: 1px;
+}
+
+/* 错误提示 */
+.error-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border: 2px solid #000;
+  padding: 12px 24px;
+  z-index: 4000;
+  font-size: 14px;
+}
