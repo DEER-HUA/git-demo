@@ -249,6 +249,10 @@ const GameLogic = {
       budgetChange += store.selectedCulture.effects.budgetBonus;
     }
 
+    // 每回合基础保底预算（防止预算为0时死循环）
+    const baseBudgetGain = 10;
+    budgetChange += baseBudgetGain;
+
     // 更新LOC
     store.currentLOC += locProduced;
     store.departments.dev.locProduced = locProduced;
@@ -272,7 +276,9 @@ const GameLogic = {
     };
 
     // 检查是否达到Sprint目标
-    const sprintLOC = store.currentLOC % (GAME_CONFIG.totalTarget / GAME_CONFIG.totalSprints) || 0;
+
+    // 检查责任兜底福利
+    this.checkSafetyNet();
 
     // 推进回合
     store.currentTurn++;
@@ -294,7 +300,16 @@ const GameLogic = {
 
     // 刷新福利卡
     store.welfareCards = Utils.generateWelfareCards();
-    store.activeWelfare = [];
+
+    // 管理已激活福利的生命周期
+    store.activeWelfare = store.activeWelfare.filter(w => {
+      if (w.duration === -1) return true; // 永久福利
+      if (w.duration > 0) {
+        w.duration--;
+        return w.duration > 0;
+      }
+      return false;
+    });
   },
 
   // 更新疲劳
@@ -349,25 +364,6 @@ const GameLogic = {
     } else {
       store.gameResult = 'lose';
     }
-  },
-
-  // 处理事件应对
-  handleEventAction(action) {
-    if (action === 'deal') {
-      // 应对：花费预算减少影响
-      const cost = store.currentEvent.cost || 0;
-      if (store.budget >= cost) {
-        store.budget -= cost;
-        store.eventHandled = true;
-        return true;
-      }
-      return false;
-    } else if (action === 'ignore') {
-      // 不作为：承受全部影响
-      store.eventHandled = false;
-      return true;
-    }
-    return false;
   },
 
   // 刷新福利卡
