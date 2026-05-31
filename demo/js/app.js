@@ -350,8 +350,8 @@ const GameMain = {
           <span>回合: {{ store.currentTurn }}/{{ turnsPerSprint }}</span>
         </div>
         <div style="display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-top: 1px solid #000;">
-          <span>目标: {{ sprintTargetDisplay }}</span>
-          <span>累计: {{ store.currentLOC.toFixed(1) }}K</span>
+          <span>累计目标: {{ accumulatedTargetDisplay }}K</span>
+          <span>累计产出: {{ store.currentLOC.toFixed(1) }}K</span>
         </div>
         <div style="font-size: 14px; font-weight: bold; padding: 6px 0; border-top: 1px solid #000;">
           💰 预算: {{ store.budget }}
@@ -509,40 +509,28 @@ const GameMain = {
       return '';
     });
 
-    const sprintTarget = computed(() => {
-      return GameLogic.getCurrentSprintTarget();
+    // 累计目标显示（所有周期目标总和）
+    const accumulatedTargetDisplay = computed(() => {
+      // 计算基础累计目标
+      let accumulated = 0;
+      for (let i = 0; i < store.currentSprint; i++) {
+        accumulated += GAME_CONFIG.sprintTargets[i] || 16;
+      }
+      // 加上需求膨胀的累计增量
+      if (store.adjustedSprintTarget && store.currentSprint > 1) {
+        // adjustedSprintTarget 已经包含膨胀后的累计目标
+        accumulated = store.adjustedSprintTarget;
+      }
+      // 加上本周期的膨胀增量（如果有）
+      if (store.sprintInflationAmount > 0) {
+        accumulated += store.sprintInflationAmount;
+      }
+      return accumulated.toFixed(1);
     });
 
-    // 周期目标显示（完整计算过程）
-    const sprintTargetDisplay = computed(() => {
-      const currentSprint = store.currentSprint;
-      const baseTarget = GAME_CONFIG.sprintTargets[currentSprint - 1] || 15;
-      const inflation = store.sprintInflationAmount || 0;
-      const previousAccumulated = currentSprint > 1 ? (store.adjustedSprintTarget || 0) : 0;
-      const finalTarget = sprintTarget.value;
-
-      // 第1周期
-      if (currentSprint === 1) {
-        const adjusted = store.adjustedSprintTarget || baseTarget;
-        // 如果有累计目标调整（膨胀），显示计算过程
-        if (adjusted !== baseTarget) {
-          const prevInflation = adjusted - baseTarget;
-          return `${baseTarget}+${prevInflation}=${adjusted}K`;
-        }
-        if (inflation > 0) {
-          return `${baseTarget}+${inflation}=${finalTarget}K`;
-        }
-        return `${baseTarget}K`;
-      }
-
-      // 其他周期
-      const parts = [];
-      parts.push(previousAccumulated); // 上周期累计
-      parts.push(baseTarget); // 本周期基础
-      if (inflation > 0) {
-        parts.push(inflation); // 本周期膨胀
-      }
-      return parts.join('+') + `=${finalTarget}K`;
+    // 本周期基础目标（用于显示）
+    const currentSprintBaseTarget = computed(() => {
+      return GAME_CONFIG.sprintTargets[store.currentSprint - 1] || 16;
     });
 
     const locProgress = computed(() => {
@@ -859,7 +847,7 @@ const GameMain = {
 
     return {
       store, Utils, totalSprints, turnsPerSprint, totalTarget,
-      cultureSlogan, sprintTarget, sprintTargetDisplay, locProgress, welfareRefreshCost, displayDepts,
+      cultureSlogan, accumulatedTargetDisplay, currentSprintBaseTarget, locProgress, welfareRefreshCost, displayDepts,
       showEventModal, eventModalData, eventAnimating, showHelp, handleEvent,
       confirmEventAction, toggleWelfare, refreshWelfare,
       welfareFlipped, flipWelfare, highlightState, nextTurn
@@ -894,7 +882,7 @@ const WeekSettlement = {
             </div>
             <div style="display: flex; justify-content: space-between;">
               <span>代码产出</span>
-              <span>{{ settlementData ? settlementData.locProduced : 0 }}K</span>
+              <span>{{ settlementData ? settlementData.locProduced.toFixed(1) : '0.0' }}K</span>
             </div>
             <div v-if="settlementData && settlementData.locBreakdown && settlementData.locBreakdown.length" style="font-size: 10px; border: 1px dashed #999; padding: 6px; margin: 4px 0; line-height: 1.8;">
               <div v-for="(step, idx) in settlementData.locBreakdown" :key="idx" style="display: flex; justify-content: space-between;">
@@ -924,11 +912,16 @@ const WeekSettlement = {
           </div>
           <div style="padding: 15px; text-align: center;">
             <div style="font-size: 18px; margin-bottom: 10px;">
-              {{ sprintData.metTarget ? '✅ 达标！' : '❌ 未达标' }}
+              {{ sprintData.metTarget ? '✅ 累计达标！' : '❌ 累计未达标' }}
             </div>
             <div style="font-size: 12px; line-height: 2;">
               <div>本周期产出: {{ sprintData.sprintLOC.toFixed(1) }}K</div>
-              <div>周期目标: {{ sprintData.sprintTarget }}K</div>
+              <div style="border-top: 1px dashed #ccc; margin-top: 4px; padding-top: 4px;">
+                <strong>累计产出: {{ sprintData.accumulatedLOC.toFixed(1) }}K</strong>
+              </div>
+              <div>
+                <strong>累计目标: {{ sprintData.accumulatedTarget.toFixed(1) }}K</strong>
+              </div>
               <div style="border-top: 1px dashed #999; margin-top: 8px; padding-top: 8px;">
                 <span v-if="sprintData.metTarget" style="color: #4CAF50;">
                   🎉 奖励: 预算 +{{ sprintData.reward }}
@@ -941,7 +934,8 @@ const WeekSettlement = {
           </div>
         </div>
       </div>
-      <button class="wireframe-btn" @click="nextPeriod">{{ isSprintEnd ? '进入下一周期' : '继续游戏' }}</button>
+      <button v-if="!store.gameOver" class="wireframe-btn" @click="nextPeriod">{{ isSprintEnd ? '进入下一周期' : '继续游戏' }}</button>
+      <button v-if="store.gameOver" class="wireframe-btn" @click="restartGame" style="background: #f44336; color: #fff;">重新开始</button>
 
       <!-- 游戏结束弹窗 -->
       <div v-if="store.gameOver" class="game-over-modal">
@@ -1013,19 +1007,19 @@ const SprintSettlement = {
       <h2 class="page-title">周期 {{ sprintData ? sprintData.sprint : 1 }} 结算</h2>
       <div style="width: 100%; max-width: 400px; margin-bottom: 20px;">
         <div class="data-panel" style="margin-bottom: 15px;">
-          <div class="panel-title">{{ metTarget ? '✅ 达标！' : '❌ 未达标' }}</div>
+          <div class="panel-title">{{ metTarget ? '✅ 累计达标！' : '❌ 累计未达标' }}</div>
           <div style="font-size: 14px; padding: 15px; line-height: 2;">
             <div style="display: flex; justify-content: space-between;">
               <span>本周期产出</span>
               <span>{{ sprintData ? sprintData.sprintLOC.toFixed(1) : 0 }}K</span>
             </div>
-            <div style="display: flex; justify-content: space-between;">
-              <span>周期目标</span>
-              <span>{{ sprintData ? sprintData.sprintTarget : 0 }}K</span>
+            <div style="display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 4px;">
+              <span><strong>累计产出</strong></span>
+              <span><strong>{{ sprintData ? sprintData.accumulatedLOC.toFixed(1) : 0 }}K</strong></span>
             </div>
             <div style="display: flex; justify-content: space-between;">
-              <span>累计目标</span>
-              <span>{{ sprintData ? sprintData.accumulatedTarget : 0 }}K</span>
+              <span><strong>累计目标</strong></span>
+              <span><strong>{{ sprintData ? sprintData.accumulatedTarget.toFixed(1) : 0 }}K</strong></span>
             </div>
           </div>
         </div>
@@ -1033,10 +1027,10 @@ const SprintSettlement = {
           <div class="panel-title">奖惩结果</div>
           <div style="font-size: 12px; padding: 10px; line-height: 2;">
             <div v-if="metTarget" style="color: #4CAF50;">
-              🎉 达标奖励：预算 +{{ sprintData ? sprintData.reward : 0 }}
+              🎉 累计达标奖励：预算 +{{ sprintData ? sprintData.reward : 0 }}
             </div>
             <div v-if="!metTarget" style="color: #f44336;">
-              ⚠️ 未达标惩罚：预算 -{{ sprintData ? sprintData.penalty : 0 }}，疲劳 +{{ sprintData ? sprintData.fatiguePenalty : 0 }}%
+              ⚠️ 累计未达标惩罚：预算 -{{ sprintData ? sprintData.penalty : 0 }}，疲劳 +{{ sprintData ? sprintData.fatiguePenalty : 0 }}%
             </div>
           </div>
         </div>
@@ -1080,9 +1074,10 @@ const TutorialOverlay = {
         {{ currentStep.text }}
         <div style="font-size: 11px; color: #666; margin-top: 8px; text-align: center;">点击空白处继续</div>
       </div>
-      <!-- 加载提示（位置未稳定时显示） -->
-      <div v-if="currentStep && !positionStable" class="tutorial-loading" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 12px; color: #fff;">
-        正在定位...
+      <!-- 加载提示（位置未稳定时显示，也允许点击继续） -->
+      <div v-if="currentStep && !positionStable" class="tutorial-loading" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 12px; color: #fff; background: #333; padding: 12px 20px; border-radius: 8px;">
+        <div>正在定位目标元素...</div>
+        <div style="font-size: 10px; color: #aaa; margin-top: 6px;">点击任意空白处跳过</div>
       </div>
     </div>
   `,

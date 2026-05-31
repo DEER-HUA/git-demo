@@ -662,33 +662,50 @@ const GameLogic = {
       store.currentTurn = 1;
 
       // 周期结束：生成周期结算数据（在WeekSettlement页面显示）
-      // 保存本周期开始时的 LOC（用于计算本周期产出）
+      // 计算累计目标：所有周期目标总和
+      let accumulatedTarget = 0;
+      for (let i = 0; i < store.currentSprint; i++) {
+        accumulatedTarget += GAME_CONFIG.sprintTargets[i] || 16;
+      }
+      // 加上需求膨胀的累计增量
+      if (store.adjustedSprintTarget) {
+        const baseAccumulated = accumulatedTarget - GAME_CONFIG.sprintTargets[store.currentSprint - 1];
+        accumulatedTarget = baseAccumulated + store.adjustedSprintTarget;
+      }
+
+      // 累计产出 = 当前总LOC（所有周期的总和）
+      const accumulatedLOC = store.currentLOC;
+
+      // 核心判断：累计产出 >= 累计目标 才算达标
+      const metTarget = accumulatedLOC >= accumulatedTarget;
+
+      // 本周期产出（用于显示）
       const sprintStartLOC = store.nextSprintStartLOC || 0;
       const sprintLOC = store.currentLOC - sprintStartLOC;
-      const metTarget = sprintLOC >= sprintTarget;
-      // 累计目标传递逻辑：
-      // - 如果本周期有膨胀：adjustedSprintTarget 已更新，使用它
-      // - 如果本周期无膨胀：adjustedSprintTarget 未变，使用 sprintTarget（包含本周期基础）
-      // 判断方法：比较 adjustedSprintTarget 和 initialAdjusted（或 previousAccumulated）
-      const hasInflation = store.adjustedSprintTarget !== initialAdjusted &&
-                          store.adjustedSprintTarget !== previousAccumulated;
-      const finalAccumulated = hasInflation ? store.adjustedSprintTarget : sprintTarget;
+
       store.sprintSettlementData = {
         sprint: store.currentSprint,
-        sprintLOC: sprintLOC,
-        sprintTarget: sprintTarget,
-        metTarget: metTarget,
+        sprintLOC: sprintLOC,           // 本周期产出（显示用）
+        accumulatedLOC: accumulatedLOC, // 累计产出
+        accumulatedTarget: accumulatedTarget, // 累计目标
+        metTarget: metTarget,           // 累计达标判断
         reward: metTarget ? 8 : 0,
         penalty: metTarget ? 0 : 2,
         fatiguePenalty: metTarget ? 0 : 5,
-        previousLOC: sprintStartLOC,  // 保存本周期开始时的 LOC（用于显示）
-        accumulatedTarget: finalAccumulated
+        previousLOC: sprintStartLOC
       };
-      // 为下一周期记录起始 LOC（在 settlementData 之外单独记录）
+
+      // ===== 整局失败逻辑：任一周期未达标即失败 =====
+      if (!metTarget) {
+        store.gameOver = true;
+        store.gameResult = 'lose';
+        store.loseReason = `第${store.currentSprint}周期未达标！累计产出 ${accumulatedLOC.toFixed(1)}K < 累计目标 ${accumulatedTarget.toFixed(1)}K`;
+      }
+
+      // 为下一周期记录起始 LOC（如果游戏没有结束）
       store.nextSprintStartLOC = store.currentLOC;
-      // 传递累计目标给下一周期
-      store.adjustedSprintTarget = finalAccumulated;
-      // 新周期开始：清除膨胀增量（已体现在 adjustedSprintTarget 中）
+      // 更新累计目标（包含膨胀）
+      store.adjustedSprintTarget = accumulatedTarget;
       store.sprintInflationAmount = 0;
 
       store.currentSprint++;

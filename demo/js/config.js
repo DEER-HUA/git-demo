@@ -79,18 +79,16 @@ const EVENTS = [
 const TUTORIAL_CONFIG = {
   kickoff: {
     steps: [
-      { target: '.page-title', text: '本页用于选择团队文化，不同文化具有不同特性，请慎重选择', highlight: true },
+      { target: '.page-title', text: '本页用于选择团队文化，不同文化具有不同特性，请慎重选择' },
       { target: '.culture-grid', text: '点击任意文化卡进行选择' },
       { target: '.next-btn', text: '点击此按钮，进入下一步' }
     ]
   },
   recruitment: {
     steps: [
-      { target: '.page-container', text: '此页面选择你的成员，并有一次刷新机会' },
-      { target: '.refresh-btn[data-role="dev"]', text: '刷新一次后无法再次刷新，可以点击空白区域跳过当前提示' },
-      { target: '.refresh-btn[data-role="test"]', text: '刷新一次后无法再次刷新' },
-      { target: '.refresh-btn[data-role="audit"]', text: '刷新一次后无法再次刷新' },
-      { target: '.start-game-btn', text: '选择完成后，点击开始游戏，即可进行游玩' }
+      { target: '.page-title', text: '此页面选择你的成员，并有一次刷新机会' },
+      { target: '.flip-card-container', text: '点击卡片翻转查看候选人信息' },
+      { target: '.start-game-btn', text: '选择完成后，点击开始游戏' }
     ]
   },
   main: {
@@ -98,12 +96,9 @@ const TUTORIAL_CONFIG = {
       { target: '.culture-tag', text: '这是你的公司文化' },
       { target: '.help-btn', text: '点击此处可查看帮助信息' },
       { target: '.data-panel', text: '数据面板展示当前游戏状态' },
-      { target: '.sprint-info', text: '当前周期和回合数' },
-      { target: '.summary-panel', text: '汇总洞察展示整体进度' },
       { target: '.event-panel', text: '公司风云展示当前事件' },
       { target: '.event-action', text: '应对按钮可处理当前事件' },
       { target: '.event-ignore', text: '不作为按钮可忽略当前事件' },
-      { target: '.budget-panel', text: '可支配预算展示当前可用预算' },
       { target: '.welfare-section', text: '公司福利提供各种增益效果' },
       { target: '.welfare-refresh', text: '刷新按钮可更换福利卡' },
       { target: '.loc-bar', text: 'LOC进度条展示代码量进度' },
