@@ -290,6 +290,41 @@ const ProjectRecruitment = {
 const GameMain = {
   template: `
     <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 10px; padding-bottom: 80px;">
+      <!-- 顶部控制栏：音乐和暂停按钮 -->
+      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 400px; margin-bottom: 5px; padding: 0 10px;">
+        <!-- 音乐按钮（居左） -->
+        <button class="music-btn wireframe-btn" style="padding: 4px 8px; min-width: 30px; border-radius: 50%;" @click="toggleMusic">
+          <svg v-if="!musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg v-if="musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <line x1="23" y1="17" x2="17" y2="11"/>
+            <line x1="17" y1="17" x2="23" y2="11"/>
+          </svg>
+        </button>
+
+        <!-- 暂停按钮（居右） -->
+        <button class="pause-btn wireframe-btn" style="padding: 4px 8px; min-width: 30px; border-radius: 50%;" @click="togglePauseMenu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+            <line x1="6" y1="4" x2="6" y2="20"/>
+            <line x1="18" y1="4" x2="18" y2="20"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 暂停菜单弹出 -->
+      <div v-if="showPauseMenu" style="position: absolute; top: 45px; right: 10px; background: #fff; border: 2px solid #000; padding: 8px; z-index: 9999; min-width: 100px; max-width: 400px;">
+        <div style="padding: 10px; cursor: pointer; border-bottom: 1px solid #000; font-size: 14px;" @click="showHelp">
+          📖 帮助
+        </div>
+        <div style="padding: 10px; cursor: pointer; font-size: 14px;" @click="exitGame">
+          🚪 退出
+        </div>
+      </div>
+
       <!-- 顶部标题栏：显示文化标语 -->
       <div class="culture-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 400px; margin-bottom: 10px; padding: 10px; border: 2px solid #000; background: #f8f8f8;">
         <div class="culture-tag" style="font-size: 14px; font-weight: bold;">
@@ -298,7 +333,6 @@ const GameMain = {
         <div class="culture-slogan" style="font-size: 13px; color: #555; text-align: center; flex: 1; padding: 0 10px; font-weight: 500;">
           {{ cultureSlogan }}
         </div>
-        <button class="help-btn wireframe-btn" style="padding: 4px 8px; min-width: 30px;" @click="showHelp">?</button>
       </div>
 
       <!-- 独立事件区（醒目显示） -->
@@ -447,6 +481,22 @@ const GameMain = {
     const showEventModal = ref(false);
     const eventModalData = ref({});
     const eventAnimating = ref(false);  // 事件动画状态
+    const showPauseMenu = ref(false);    // 暂停菜单显示状态
+    const musicMuted = ref(false);       // 音乐静音状态
+
+    // 获取页面中的音乐元素
+    let bgMusic = null;
+
+    onMounted(() => {
+      bgMusic = document.getElementById('bgMusic');
+      if (bgMusic) {
+        // 监听音乐播放状态
+        bgMusic.addEventListener('play', () => { musicMuted.value = false; });
+        bgMusic.addEventListener('pause', () => { musicMuted.value = true; });
+        // 初始化状态
+        musicMuted.value = bgMusic.paused;
+      }
+    });
 
     // 福利卡翻转状态：记录每张卡是否已翻到正面
     const welfareFlipped = reactive({});
@@ -511,15 +561,10 @@ const GameMain = {
 
     // 累计目标显示（所有周期目标总和）
     const accumulatedTargetDisplay = computed(() => {
-      // 计算基础累计目标
+      // 计算累计目标：从第1周期到当前周期的所有目标总和
       let accumulated = 0;
       for (let i = 0; i < store.currentSprint; i++) {
         accumulated += GAME_CONFIG.sprintTargets[i] || 16;
-      }
-      // 加上需求膨胀的累计增量
-      if (store.adjustedSprintTarget && store.currentSprint > 1) {
-        // adjustedSprintTarget 已经包含膨胀后的累计目标
-        accumulated = store.adjustedSprintTarget;
       }
       // 加上本周期的膨胀增量（如果有）
       if (store.sprintInflationAmount > 0) {
@@ -583,12 +628,50 @@ const GameMain = {
       welfareFlipped[card.uid] = true;
     };
 
+    // 切换暂停菜单显示
+    const togglePauseMenu = () => {
+      showPauseMenu.value = !showPauseMenu.value;
+    };
+
+    // 切换音乐播放/暂停
+    const toggleMusic = () => {
+      if (bgMusic) {
+        if (bgMusic.paused) {
+          bgMusic.play();
+        } else {
+          bgMusic.pause();
+        }
+      }
+    };
+
+    // 显示帮助信息
     const showHelp = () => {
+      showPauseMenu.value = false;  // 关闭菜单
       ElMessageBox.alert(
         '· 开发部门负责产出代码\n· 测试部门减少代码回退\n· 审计部门降低事件概率\n· 疲劳过高会降低效率\n· 合理使用福利提升产出',
         '帮助信息',
         { confirmButtonText: '知道了' }
       );
+    };
+
+    // 退出游戏
+    const exitGame = () => {
+      showPauseMenu.value = false;  // 关闭菜单
+      ElMessageBox.confirm(
+        '确定要退出游戏吗？',
+        '退出确认',
+        {
+          confirmButtonText: '确定退出',
+          cancelButtonText: '继续游戏',
+          type: 'warning'
+        }
+      ).then(() => {
+        store.clearSave();
+        store.reset();
+        store.navigate('GameStart');
+      }).catch(() => {
+        // 用户取消，不做任何操作
+      });
     };
 
     const handleEvent = (action) => {
@@ -848,7 +931,7 @@ const GameMain = {
     return {
       store, Utils, totalSprints, turnsPerSprint, totalTarget,
       cultureSlogan, accumulatedTargetDisplay, currentSprintBaseTarget, locProgress, welfareRefreshCost, displayDepts,
-      showEventModal, eventModalData, eventAnimating, showHelp, handleEvent,
+      showEventModal, eventModalData, eventAnimating, showPauseMenu, musicMuted, togglePauseMenu, toggleMusic, showHelp, exitGame, handleEvent,
       confirmEventAction, toggleWelfare, refreshWelfare,
       welfareFlipped, flipWelfare, highlightState, nextTurn
     };
@@ -1263,14 +1346,102 @@ const app = createApp({
     TutorialOverlay
   },
   setup() {
-    return { store };
+    // 全局音乐和暂停控制
+    const showPauseMenu = ref(false);
+    const musicMuted = ref(false);
+    let bgMusic = null;
+
+    onMounted(() => {
+      bgMusic = document.getElementById('bgMusic');
+      if (bgMusic) {
+        bgMusic.addEventListener('play', () => { musicMuted.value = false; });
+        bgMusic.addEventListener('pause', () => { musicMuted.value = true; });
+        musicMuted.value = bgMusic.paused;
+      }
+    });
+
+    // 切换音乐
+    const toggleMusic = () => {
+      if (bgMusic) {
+        if (bgMusic.paused) {
+          bgMusic.play();
+        } else {
+          bgMusic.pause();
+        }
+      }
+    };
+
+    // 切换暂停菜单
+    const togglePauseMenu = () => {
+      showPauseMenu.value = !showPauseMenu.value;
+    };
+
+    // 显示帮助
+    const showHelp = () => {
+      showPauseMenu.value = false;
+      ElMessageBox.alert(
+        '· 开发部门负责产出代码\n· 测试部门减少代码回退\n· 审计部门降低事件概率\n· 疲劳过高会降低效率\n· 合理使用福利提升产出',
+        '帮助信息',
+        { confirmButtonText: '知道了' }
+      );
+    };
+
+    // 退出游戏
+    const exitGame = () => {
+      showPauseMenu.value = false;
+      ElMessageBox.confirm(
+        '确定要退出游戏吗？',
+        '退出确认',
+        {
+          confirmButtonText: '确定退出',
+          cancelButtonText: '继续游戏',
+          type: 'warning'
+        }
+      ).then(() => {
+        store.clearSave();
+        store.reset();
+        store.navigate('GameStart');
+      }).catch(() => {});
+    };
+
+    return { store, showPauseMenu, musicMuted, toggleMusic, togglePauseMenu, showHelp, exitGame };
   },
   template: `
     <div class="app-container">
+      <!-- 全局控制栏（GameStart页面除外） -->
+      <div v-if="store.currentPage !== 'GameStart'" class="global-control-bar">
+        <!-- 音乐按钮 -->
+        <button class="music-btn wireframe-btn" @click="toggleMusic">
+          <svg v-if="!musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg v-if="musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <line x1="23" y1="17" x2="17" y2="11"/>
+            <line x1="17" y1="17" x2="23" y2="11"/>
+          </svg>
+        </button>
+        <!-- 暂停按钮 -->
+        <button class="pause-btn wireframe-btn" @click="togglePauseMenu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+            <line x1="6" y1="4" x2="6" y2="20"/>
+            <line x1="18" y1="4" x2="18" y2="20"/>
+          </svg>
+        </button>
+      </div>
+      <!-- 暂停菜单 -->
+      <div v-if="showPauseMenu && store.currentPage !== 'GameStart'" class="pause-menu-popup">
+        <div class="pause-menu-item" @click="showHelp">📖 帮助</div>
+        <div class="pause-menu-item" @click="exitGame">🚪 退出</div>
+      </div>
       <transition name="page-fade" mode="out-in">
         <component :is="store.currentPage" :key="store.currentPage"></component>
       </transition>
       <TutorialOverlay v-if="store.tutorialActive" />
+    </div>
+  `
     </div>
   `
 });

@@ -435,15 +435,6 @@ const GameLogic = {
   // 结算回合
   settleTurn() {
     let locProduced = this.calculateLOC();
-    // 累计目标系统：上周期累计 + 本周期基础增量
-    const baseSprintTarget = GAME_CONFIG.sprintTargets[store.currentSprint - 1] || 16;
-    const previousAccumulated = store.currentSprint > 1 ? (store.adjustedSprintTarget || 0) : 0;
-    // 记录结算开始时的累计值，用于判断本周期是否有膨胀
-    const initialAdjusted = store.adjustedSprintTarget;
-    // 本周期目标 = 上周期累计 + 本周期基础（第一周期只有基础）
-    const sprintTarget = store.currentSprint === 1
-      ? (store.adjustedSprintTarget || baseSprintTarget)
-      : previousAccumulated + baseSprintTarget;
 
     // 计算预算变化
     let budgetChange = 0;
@@ -495,15 +486,13 @@ const GameLogic = {
             locProduced = Math.max(0, locProduced - rollbackAmount);
             budgetSteps.push({ label: '代码回退', op: '-' + rollbackAmount.toFixed(1) + 'K', total: budgetChange });
           }
-          // 需求膨胀：增量随周期数递增（最低10K，基础10K + 周期数×2K）
+          // 需求膨胀：增加累计目标（基础10K + 周期数×2K）
           if (effect.locIncrease) {
-            const baseIncrease = 10; // 基础增量（最低10K）
-            const cycleBonus = store.currentSprint * 2; // 周期递增（每周期+2K）
+            const baseIncrease = 10; // 基础增量
+            const cycleBonus = store.currentSprint * 2; // 周期递增
             const totalIncrease = baseIncrease + cycleBonus;
-            const newTarget = sprintTarget + totalIncrease;
-            store.adjustedSprintTarget = newTarget;
-            store.sprintInflationAmount = totalIncrease; // 记录本周期膨胀增量
-            budgetSteps.push({ label: '需求膨胀生效', op: '+' + totalIncrease + 'K → ' + newTarget + 'K', total: budgetChange });
+            store.sprintInflationAmount = totalIncrease; // 记录膨胀增量
+            budgetSteps.push({ label: '需求膨胀生效', op: '+' + totalIncrease + 'K', total: budgetChange });
           }
           // 核心人员离职：累计计数
           if (store.currentEvent.id === 'key_leave') {
@@ -577,16 +566,14 @@ const GameLogic = {
 
     // 里程碑奖励/惩罚（周期结束时用累计产出与累计目标比较）
     if (store.currentTurn === GAME_CONFIG.turnsPerSprint) {
-      // 计算累计目标：所有已完成周期的目标总和 + 当前周期目标
+      // 计算累计目标：从第1周期到当前周期的所有目标总和
       let accumulatedTarget = 0;
       for (let i = 0; i < store.currentSprint; i++) {
         accumulatedTarget += GAME_CONFIG.sprintTargets[i] || 16;
       }
-      // 加上需求膨胀的累计增量
-      if (store.adjustedSprintTarget) {
-        // adjustedSprintTarget 已经包含了之前的膨胀，需要计算增量部分
-        const baseAccumulated = accumulatedTarget - GAME_CONFIG.sprintTargets[store.currentSprint - 1];
-        accumulatedTarget = baseAccumulated + store.adjustedSprintTarget;
+      // 加上本周期的膨胀增量（如果有）
+      if (store.sprintInflationAmount > 0) {
+        accumulatedTarget += store.sprintInflationAmount;
       }
 
       // 累计产出 vs 累计目标
@@ -640,13 +627,22 @@ const GameLogic = {
     // 计算疲劳增长
     this.updateFatigue();
 
+    // 计算当前累计目标（用于 settlementData 显示）
+    let currentAccumulatedTarget = 0;
+    for (let i = 0; i < store.currentSprint; i++) {
+      currentAccumulatedTarget += GAME_CONFIG.sprintTargets[i] || 16;
+    }
+    if (store.sprintInflationAmount > 0) {
+      currentAccumulatedTarget += store.sprintInflationAmount;
+    }
+
     // 生成结算数据
     store.settlementData = {
       sprint: store.currentSprint,
       turn: store.currentTurn,
       locProduced,
       locBreakdown: this._lastBreakdown || [],
-      targetLOC: sprintTarget, // 使用调整后的目标
+      targetLOC: currentAccumulatedTarget, // 累计目标
       budgetChange,
       budgetBreakdown: budgetSteps,
       currentLOC: store.currentLOC,
@@ -662,15 +658,14 @@ const GameLogic = {
       store.currentTurn = 1;
 
       // 周期结束：生成周期结算数据（在WeekSettlement页面显示）
-      // 计算累计目标：所有周期目标总和
+      // 计算累计目标：从第1周期到当前周期的所有目标总和
       let accumulatedTarget = 0;
       for (let i = 0; i < store.currentSprint; i++) {
         accumulatedTarget += GAME_CONFIG.sprintTargets[i] || 16;
       }
-      // 加上需求膨胀的累计增量
-      if (store.adjustedSprintTarget) {
-        const baseAccumulated = accumulatedTarget - GAME_CONFIG.sprintTargets[store.currentSprint - 1];
-        accumulatedTarget = baseAccumulated + store.adjustedSprintTarget;
+      // 加上本周期的膨胀增量（如果有）
+      if (store.sprintInflationAmount > 0) {
+        accumulatedTarget += store.sprintInflationAmount;
       }
 
       // 累计产出 = 当前总LOC（所有周期的总和）

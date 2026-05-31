@@ -607,6 +607,29 @@ html, body {
   border-width: 2px;
 }
 
+/* 暂停菜单样式 */
+.pause-menu {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.pause-menu-item:hover {
+  background: #f5f5f5;
+}
+
+/* 音乐和暂停按钮样式 */
+.music-btn, .pause-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.2s;
+}
+
+.music-btn:hover, .pause-btn:hover {
+  transform: scale(1.1);
+  background: #f0f0f0;
+}
+
 /* 数值高亮闪烁效果 */
 .highlight-flash {
   animation: highlight-pulse 0.8s ease-out;
