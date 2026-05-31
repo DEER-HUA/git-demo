@@ -59,7 +59,7 @@ const GameStart = {
 // 工牌选择页
 const BadgeSelect = {
   template: `
-    <div class="page-container">
+    <div class="page-container" style="padding-top: 55px;">
       <h2 class="page-title">请选择你的工牌</h2>
       <p class="page-subtitle">第一次游玩建议先完成引导</p>
       <div class="card-grid" style="max-width: 400px;">
@@ -86,7 +86,7 @@ const BadgeSelect = {
 // 项目启动会（文化选择）
 const ProjectKickoff = {
   template: `
-    <div class="page-container">
+    <div class="page-container" style="padding-top: 55px;">
       <h2 class="page-title">项目启动会</h2>
       <p class="page-subtitle">请选择我们的团队文化</p>
       <div class="culture-grid card-grid" style="grid-template-columns: repeat(2, 1fr); gap: 10px; max-width: 400px; margin-bottom: 20px;">
@@ -137,7 +137,7 @@ const ProjectKickoff = {
 // 项目招聘会
 const ProjectRecruitment = {
   template: `
-    <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 20px;">
+    <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 55px;">
       <h2 class="page-title">项目招聘会</h2>
       <p class="page-subtitle">点击卡片查看候选人，刷新可获得新候选人</p>
       <div style="width: 100%; max-width: 400px; margin-bottom: 20px;">
@@ -289,7 +289,7 @@ const ProjectRecruitment = {
 // 游戏主界面
 const GameMain = {
   template: `
-    <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 10px; padding-bottom: 80px;">
+    <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 55px; padding-bottom: 80px;">
       <!-- 顶部标题栏：显示文化标语 -->
       <div class="culture-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 400px; margin-bottom: 10px; padding: 10px; border: 2px solid #000; background: #f8f8f8;">
         <div class="culture-tag" style="font-size: 14px; font-weight: bold;">
@@ -446,22 +446,6 @@ const GameMain = {
     const showEventModal = ref(false);
     const eventModalData = ref({});
     const eventAnimating = ref(false);  // 事件动画状态
-    const showPauseMenu = ref(false);    // 暂停菜单显示状态
-    const musicMuted = ref(false);       // 音乐静音状态
-
-    // 获取页面中的音乐元素
-    let bgMusic = null;
-
-    onMounted(() => {
-      bgMusic = document.getElementById('bgMusic');
-      if (bgMusic) {
-        // 监听音乐播放状态
-        bgMusic.addEventListener('play', () => { musicMuted.value = false; });
-        bgMusic.addEventListener('pause', () => { musicMuted.value = true; });
-        // 初始化状态
-        musicMuted.value = bgMusic.paused;
-      }
-    });
 
     // 福利卡翻转状态：记录每张卡是否已翻到正面
     const welfareFlipped = reactive({});
@@ -591,52 +575,6 @@ const GameMain = {
       }
       store.budget -= 1;  // 开牌花费1预算，不退还
       welfareFlipped[card.uid] = true;
-    };
-
-    // 切换暂停菜单显示
-    const togglePauseMenu = () => {
-      showPauseMenu.value = !showPauseMenu.value;
-    };
-
-    // 切换音乐播放/暂停
-    const toggleMusic = () => {
-      if (bgMusic) {
-        if (bgMusic.paused) {
-          bgMusic.play();
-        } else {
-          bgMusic.pause();
-        }
-      }
-    };
-
-    // 显示帮助信息
-    const showHelp = () => {
-      showPauseMenu.value = false;  // 关闭菜单
-      ElMessageBox.alert(
-        '· 开发部门负责产出代码\n· 测试部门减少代码回退\n· 审计部门降低事件概率\n· 疲劳过高会降低效率\n· 合理使用福利提升产出',
-        '帮助信息',
-        { confirmButtonText: '知道了' }
-      );
-    };
-
-    // 退出游戏
-    const exitGame = () => {
-      showPauseMenu.value = false;  // 关闭菜单
-      ElMessageBox.confirm(
-        '确定要退出游戏吗？',
-        '退出确认',
-        {
-          confirmButtonText: '确定退出',
-          cancelButtonText: '继续游戏',
-          type: 'warning'
-        }
-      ).then(() => {
-        store.clearSave();
-        store.reset();
-        store.navigate('GameStart');
-      }).catch(() => {
-        // 用户取消，不做任何操作
-      });
     };
 
     const handleEvent = (action) => {
@@ -896,7 +834,7 @@ const GameMain = {
     return {
       store, Utils, totalSprints, turnsPerSprint, totalTarget,
       cultureSlogan, accumulatedTargetDisplay, currentSprintBaseTarget, locProgress, welfareRefreshCost, displayDepts,
-      showEventModal, eventModalData, eventAnimating, showPauseMenu, musicMuted, togglePauseMenu, toggleMusic, showHelp, exitGame, handleEvent,
+      showEventModal, eventModalData, eventAnimating, handleEvent,
       confirmEventAction, toggleWelfare, refreshWelfare,
       welfareFlipped, flipWelfare, highlightState, nextTurn
     };
@@ -906,7 +844,7 @@ const GameMain = {
 // 本周结算页面
 const WeekSettlement = {
   template: `
-    <div class="page-container">
+    <div class="page-container" style="padding-top: 55px;">
       <h2 class="page-title">本周结算</h2>
       <div style="width: 100%; max-width: 400px; margin-bottom: 20px;">
         <div class="data-panel" style="margin-bottom: 15px;">
@@ -1051,7 +989,7 @@ const WeekSettlement = {
 // 周期结算页面
 const SprintSettlement = {
   template: `
-    <div class="page-container">
+    <div class="page-container" style="padding-top: 55px;">
       <h2 class="page-title">周期 {{ sprintData ? sprintData.sprint : 1 }} 结算</h2>
       <div style="width: 100%; max-width: 400px; margin-bottom: 20px;">
         <div class="data-panel" style="margin-bottom: 15px;">
@@ -1314,16 +1252,37 @@ const app = createApp({
     // 全局音乐和暂停控制
     const showPauseMenu = ref(false);
     const musicMuted = ref(false);
+    const showVolumeSlider = ref(false);
+    const volumeValue = ref(30);
     let bgMusic = null;
+    let hideVolumeTimer = null;
 
     onMounted(() => {
       bgMusic = document.getElementById('bgMusic');
       if (bgMusic) {
+        bgMusic.volume = 0.3;
         bgMusic.addEventListener('play', () => { musicMuted.value = false; });
         bgMusic.addEventListener('pause', () => { musicMuted.value = true; });
         musicMuted.value = bgMusic.paused;
       }
     });
+
+    // 显示音量滑块
+    const showVolumePanel = () => {
+      if (hideVolumeTimer) {
+        clearTimeout(hideVolumeTimer);
+        hideVolumeTimer = null;
+      }
+      showVolumeSlider.value = true;
+    };
+
+    // 延迟隐藏音量滑块
+    const hideVolumePanel = () => {
+      hideVolumeTimer = setTimeout(() => {
+        showVolumeSlider.value = false;
+        hideVolumeTimer = null;
+      }, 200);
+    };
 
     // 切换音乐
     const toggleMusic = () => {
@@ -1332,6 +1291,19 @@ const app = createApp({
           bgMusic.play();
         } else {
           bgMusic.pause();
+        }
+      }
+    };
+
+    // 调节音量
+    const changeVolume = (value) => {
+      if (bgMusic) {
+        bgMusic.volume = value / 100;
+        volumeValue.value = parseInt(value);
+        if (value == 0) {
+          musicMuted.value = true;
+        } else {
+          musicMuted.value = bgMusic.paused;
         }
       }
     };
@@ -1369,25 +1341,33 @@ const app = createApp({
       }).catch(() => {});
     };
 
-    return { store, showPauseMenu, musicMuted, toggleMusic, togglePauseMenu, showHelp, exitGame };
+    return { store, showPauseMenu, musicMuted, showVolumeSlider, volumeValue, toggleMusic, togglePauseMenu, changeVolume, showVolumePanel, hideVolumePanel, showHelp, exitGame };
   },
   template: `
     <div class="app-container">
       <!-- 全局控制栏（GameStart页面除外） -->
       <div v-if="store.currentPage !== 'GameStart'" class="global-control-bar">
-        <!-- 音乐按钮 -->
-        <button class="music-btn wireframe-btn" @click="toggleMusic">
-          <svg v-if="!musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
-            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-          </svg>
-          <svg v-if="musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
-            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-            <line x1="23" y1="17" x2="17" y2="11"/>
-            <line x1="17" y1="17" x2="23" y2="11"/>
-          </svg>
-        </button>
+        <!-- 音乐控制区域 -->
+        <div class="music-control-area">
+          <!-- 音乐按钮 -->
+          <button class="music-btn wireframe-btn" @click="toggleMusic" @mouseenter="showVolumePanel" @mouseleave="hideVolumePanel">
+            <svg v-if="!musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg v-if="musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <line x1="23" y1="17" x2="17" y2="11"/>
+              <line x1="17" y1="17" x2="23" y2="11"/>
+            </svg>
+          </button>
+          <!-- 音量滑块（悬停显示） -->
+          <div v-if="showVolumeSlider" class="volume-slider-popup" @mouseenter="showVolumePanel" @mouseleave="hideVolumePanel">
+            <input type="range" min="0" max="100" :value="volumeValue" @input="changeVolume($event.target.value)" class="volume-slider">
+            <div class="volume-label">音量: {{ volumeValue }}%</div>
+          </div>
+        </div>
         <!-- 暂停按钮 -->
         <button class="pause-btn wireframe-btn" @click="togglePauseMenu">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
@@ -1405,8 +1385,6 @@ const app = createApp({
         <component :is="store.currentPage" :key="store.currentPage"></component>
       </transition>
       <TutorialOverlay v-if="store.tutorialActive" />
-    </div>
-  `
     </div>
   `
 });
