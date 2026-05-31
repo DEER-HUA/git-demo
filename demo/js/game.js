@@ -575,18 +575,32 @@ const GameLogic = {
     budgetChange += salarySubsidy;
     budgetSteps.push({ label: '薪资补贴', op: '+' + salarySubsidy, total: budgetChange });
 
-    // 里程碑奖励/惩罚（周期结束时用累计产出判定）
+    // 里程碑奖励/惩罚（周期结束时用累计产出与累计目标比较）
     if (store.currentTurn === GAME_CONFIG.turnsPerSprint) {
-      const sprintLOC = store.currentLOC - (store.nextSprintStartLOC || 0);
-      const metSprintTarget = sprintLOC >= sprintTarget;
-      if (metSprintTarget) {
+      // 计算累计目标：所有已完成周期的目标总和 + 当前周期目标
+      let accumulatedTarget = 0;
+      for (let i = 0; i < store.currentSprint; i++) {
+        accumulatedTarget += GAME_CONFIG.sprintTargets[i] || 16;
+      }
+      // 加上需求膨胀的累计增量
+      if (store.adjustedSprintTarget) {
+        // adjustedSprintTarget 已经包含了之前的膨胀，需要计算增量部分
+        const baseAccumulated = accumulatedTarget - GAME_CONFIG.sprintTargets[store.currentSprint - 1];
+        accumulatedTarget = baseAccumulated + store.adjustedSprintTarget;
+      }
+
+      // 累计产出 vs 累计目标
+      const accumulatedLOC = store.currentLOC;
+      const metAccumulatedTarget = accumulatedLOC >= accumulatedTarget;
+
+      if (metAccumulatedTarget) {
         // 达标奖励：预算 +8
         budgetChange += 8;
-        budgetSteps.push({ label: '里程碑达标奖励', op: '+8', total: budgetChange });
+        budgetSteps.push({ label: '累计达标奖励', op: '+8', total: budgetChange });
       } else {
         // 未达标惩罚：预算 -2，全员疲劳 +5
         budgetChange -= 2;
-        budgetSteps.push({ label: '里程碑未达标惩罚', op: '-2', total: budgetChange });
+        budgetSteps.push({ label: '累计未达标惩罚', op: '-2', total: budgetChange });
         Object.values(store.departments).forEach(d => {
           if (d) d.fatigue = Math.min(100, d.fatigue + 5);
         });
