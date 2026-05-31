@@ -131,23 +131,39 @@ html, body {
   border: 1px solid #000;
 }
 
-.quality-white { background: #fff; }
-.quality-green { background: #90ee90; }
-.quality-yellow { background: #ffd700; }
+.quality-white { background: #ccc; }      /* 初级 - 灰色 */
+.quality-green { background: #90ee90; }    /* 中级 - 浅绿 */
+.quality-yellow { background: #ffd700; }   /* 高级 - 金色 */
+
+/* 品质边框发光效果 */
+.flip-card-front.quality-glow-white,
+.flip-card-back.quality-glow-white {
+  box-shadow: 0 0 8px 2px rgba(204, 204, 204, 0.6);
+}
+
+.flip-card-front.quality-glow-green,
+.flip-card-back.quality-glow-green {
+  box-shadow: 0 0 8px 2px rgba(144, 238, 144, 0.6);
+}
+
+.flip-card-front.quality-glow-yellow,
+.flip-card-back.quality-glow-yellow {
+  box-shadow: 0 0 12px 3px rgba(255, 215, 0, 0.7);
+}
 
 /* 部门卡 */
 .dept-card {
   border: 2px solid #000;
-  padding: 12px;
+  padding: 8px;
   background: #fff;
-  margin-bottom: 10px;
 }
 
 .dept-card .dept-title {
   font-weight: bold;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   border-bottom: 1px solid #000;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
+  font-size: 12px;
 }
 
 /* 数据面板 */
@@ -258,20 +274,177 @@ html, body {
 
 /* 福利卡 */
 .welfare-card {
-  border: 2px solid #000;
+  border: 2px solid #d4a017;
   padding: 10px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.3s ease;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(212, 160, 23, 0.2);
 }
 
 .welfare-card:hover {
-  background: #f0f0f0;
+  background: #fff9e6;
+  box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3);
 }
 
 .welfare-card.active {
-  border: 3px solid #000;
-  background: #e8e8e8;
+  border: 3px solid #ffd700;
+  background: linear-gradient(135deg, #fff9e6 0%, #fff5cc 100%);
+}
+
+/* 福利卡激活发光效果 */
+.welfare-card.welfare-active-glow {
+  box-shadow: 0 0 12px 3px rgba(255, 215, 0, 0.6);
+  border-color: #ffd700;
+}
+
+/* 福利卡区域整体样式 */
+.welfare-section {
+  border: 2px solid #000;
+  padding: 12px;
+  background: linear-gradient(135deg, #fff 0%, #f8f8f8 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.welfare-section > div:first-child {
+  font-size: 14px;
+  color: #333;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #ccc;
+  margin-bottom: 12px;
+}
+
+/* 福利卡翻转容器 */
+.welfare-flip-container {
+  perspective: 1000px;
+  margin-bottom: 0;
+  border-radius: 4px;
+}
+
+.welfare-flip-container:hover {
+  box-shadow: 0 0 8px 2px rgba(255, 215, 0, 0.3);
+}
+
+.welfare-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100px;
+  transition: transform 0.6s ease;
+  transform-style: preserve-3d;
+}
+
+.welfare-flip-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.welfare-flip-front,
+.welfare-flip-back {
+  position: absolute;
+  width: 100%;
+  height: 100px;
+  backface-visibility: hidden;
+  border: 2px solid #d4a017;
+  background: #fff;
+  padding: 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(212, 160, 23, 0.2);
+}
+
+.welfare-flip-back {
+  transform: rotateY(0deg);
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+  z-index: 2;
+}
+
+.welfare-flip-back .welfare-back-pattern {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: #d4a017;
+  border: 2px dashed #d4a017;
+  border-radius: 8px;
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.welfare-flip-back .welfare-cost-hint {
+  font-size: 10px;
+  color: #999;
+  margin-top: 6px;
+  text-align: center;
+}
+
+.welfare-flip-front {
+  transform: rotateY(180deg);
+  align-items: flex-start;
+  justify-content: flex-start;
+  z-index: 1;
+  background: linear-gradient(135deg, #fff 0%, #fafafa 100%);
+}
+
+/* 翻转后正面提升z-index使其可点击 */
+.welfare-flip-inner.flipped .welfare-flip-front {
+  z-index: 2;
+  box-shadow: 0 4px 12px rgba(255, 215, 0, 0.4);
+}
+
+.welfare-flip-inner.flipped .welfare-flip-back {
+  z-index: 1;
+}
+
+/* 激活状态的福利卡正面 - 金色发光 */
+.welfare-flip-inner.flipped .welfare-flip-front.welfare-active-glow {
+  border: 3px solid #ffd700;
+  box-shadow: 0 0 16px 4px rgba(255, 215, 0, 0.7), inset 0 0 8px rgba(255, 215, 0, 0.2);
+  background: linear-gradient(135deg, #fff9e6 0%, #fff5cc 100%);
+}
+
+/* 激活状态下的文字效果 */
+.welfare-flip-inner.flipped .welfare-flip-front.welfare-active-glow > div:first-child {
+  color: #b8860b;
+  font-weight: bold;
+}
+
+/* 独立事件区样式 */
+.event-panel.event-standalone {
+  border: 2px solid #000;
+  transition: all 0.3s ease;
+}
+
+/* 正面事件：绿色边框 */
+.event-panel.event-standalone.positive-event {
+  border-color: #4CAF50;
+  border-width: 3px;
+}
+
+/* 负面事件：红色边框 */
+.event-panel.event-standalone.negative-event {
+  border-color: #f44336;
+  border-width: 3px;
+}
+
+/* 核心数据面板背景区分 */
+.data-panel {
+  border: 2px solid #000;
+  padding: 12px;
+  margin-bottom: 10px;
+  width: 100%;
+}
+
+.data-panel .panel-title {
+  font-weight: bold;
+  border-bottom: 1px solid #000;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
 }
 
 /* 响应式布局 */
@@ -288,6 +461,50 @@ html, body {
     padding: 8px 16px;
     font-size: 12px;
   }
+}
+
+/* 员工卡片翻转效果 */
+.flip-card-container {
+  perspective: 1000px;
+  margin-bottom: 20px;
+  width: 100%;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  transition: transform 0.6s ease;
+  transform-style: preserve-3d;
+}
+
+.flip-card-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front,
+.flip-card-back {
+  position: absolute;
+  width: 100%;
+  height: 180px;
+  backface-visibility: hidden;
+  border: 2px solid #000;
+  background: #fff;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+.flip-card-back {
+  transform: rotateY(0deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.flip-card-front {
+  transform: rotateY(180deg);
 }
 
 /* 游戏结束弹窗 */
@@ -329,4 +546,133 @@ html, body {
   padding: 12px 24px;
   z-index: 4000;
   font-size: 14px;
+}
+
+/* 页面切换动画 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+
+/* 引导加载提示 */
+.tutorial-loading {
+  background: #333;
+  padding: 8px 16px;
+  border-radius: 4px;
+}
+
+/* 事件面板动画 */
+.event-panel {
+  transition: all 0.3s ease;
+}
+
+/* 事件从右往左滑入动画 - 由 JS 控制触发 */
+.event-slide-in {
+  animation: event-slide-from-right 0.6s ease-out forwards;
+}
+
+@keyframes event-slide-from-right {
+  0% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  30% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 负面事件特殊样式 - 红色边框 */
+.event-panel.negative-event {
+  border-color: #f44336 !important;
+  border-width: 2px;
+}
+
+/* 正面事件特殊样式 - 绿色边框 */
+.event-panel.positive-event {
+  border-color: #4CAF50 !important;
+  border-width: 2px;
+}
+
+/* 数值高亮闪烁效果 */
+.highlight-flash {
+  animation: highlight-pulse 0.8s ease-out;
+}
+
+@keyframes highlight-pulse {
+  0% {
+    background: #ffd700;
+    transform: scale(1.1);
+  }
+  50% {
+    background: #fff3b0;
+  }
+  100% {
+    background: transparent;
+    transform: scale(1);
+  }
+}
+
+/* 效率数值高亮 */
+.efficiency-highlight {
+  animation: efficiency-glow 0.6s ease-out;
+}
+
+@keyframes efficiency-glow {
+  0%, 100% {
+    color: inherit;
+    font-weight: normal;
+  }
+  50% {
+    color: #4CAF50;
+    font-weight: bold;
+    text-shadow: 0 0 4px rgba(76, 175, 80, 0.5);
+  }
+}
+
+/* 疲劳数值高亮 */
+.fatigue-highlight {
+  animation: fatigue-glow 0.6s ease-out;
+}
+
+@keyframes fatigue-glow {
+  0%, 100% {
+    color: inherit;
+    font-weight: normal;
+  }
+  50% {
+    color: #2196F3;
+    font-weight: bold;
+    text-shadow: 0 0 4px rgba(33, 150, 243, 0.5);
+  }
+}
+
+/* 出错率数值高亮 */
+.errorRate-highlight {
+  animation: errorRate-glow 0.6s ease-out;
+}
+
+@keyframes errorRate-glow {
+  0%, 100% {
+    color: inherit;
+    font-weight: normal;
+  }
+  50% {
+    color: #f44336;
+    font-weight: bold;
+    text-shadow: 0 0 4px rgba(244, 67, 54, 0.5);
+  }
 }

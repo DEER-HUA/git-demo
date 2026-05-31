@@ -10,6 +10,7 @@ const GameLogic = {
     store.selectedCulture = savedCulture;
     store.budget = GAME_CONFIG.initialBudget;
     store.welfareCards = Utils.generateWelfareCards();
+    store.nextSprintStartLOC = 0;  // 第1周期开始时的累计 LOC
     this.initDepartments();
     // 生成初始事件
     this.generateNewEvent();
@@ -58,14 +59,22 @@ const GameLogic = {
   // 初始化部门状态
   initDepartments() {
     const roles = ['dev', 'test', 'audit'];
+    // 获取文化的出错率加成
+    const errorRateBonus = store.selectedCulture && store.selectedCulture.effects && store.selectedCulture.effects.errorRateBonus || 0;
     roles.forEach(role => {
       const emp = store.team[role];
       if (emp) {
+        // 应用文化出错率加成（乘法）
+        let initialErrorRate = emp.errorRate;
+        if (errorRateBonus !== 0) {
+          initialErrorRate = Math.round(initialErrorRate * (1 + errorRateBonus / 100));
+          initialErrorRate = Math.max(0, Math.min(100, initialErrorRate));
+        }
         store.departments[role] = {
           name: role === 'dev' ? '开发' : role === 'test' ? '测试' : '审计',
           efficiency: emp.efficiency,
           fatigue: 0,
-          errorRate: emp.errorRate,
+          errorRate: initialErrorRate,
           baseEfficiency: emp.efficiency,
           locProduced: 0,
           role: role
@@ -159,6 +168,26 @@ const GameLogic = {
         efficiency *= hackathonEffect;
         welfareOps.push('黑客松×' + hackathonEffect.toFixed(2));
       }
+      if (w.id === 'snack') {
+        const snackEffect = 1 + 0.03 * decayFactor;
+        efficiency *= snackEffect;
+        welfareOps.push('下午茶×' + snackEffect.toFixed(2));
+      }
+      if (w.id === 'overtime') {
+        const overtimeEffect = 1 + 0.3 * decayFactor;
+        efficiency *= overtimeEffect;
+        welfareOps.push('加班×' + overtimeEffect.toFixed(2));
+      }
+      if (w.id === 'tech_share' && w._selectedRole === 'dev') {
+        const techShareEffect = 1 + 0.25 * decayFactor;
+        efficiency *= techShareEffect;
+        welfareOps.push('技术分享(开发)×' + techShareEffect.toFixed(2));
+      }
+      if (w.id === 'code_review') {
+        const codeReviewEffect = 1 - 0.1 * decayFactor;
+        efficiency *= codeReviewEffect;
+        welfareOps.push('代码审查×' + codeReviewEffect.toFixed(2));
+      }
       if (w.id === 'flexible' && store.selectedCulture && store.selectedCulture.id === 'free_range') {
         const flexibleEffect = 1 + 0.2 * decayFactor;
         efficiency *= flexibleEffect;
@@ -182,6 +211,10 @@ const GameLogic = {
           // 用户至上文化：good_review 事件效果放大
           if (store.currentEvent.id === 'good_review' && store.selectedCulture && store.selectedCulture.effects && store.selectedCulture.effects.goodReviewMultiplier) {
             bonus *= store.selectedCulture.effects.goodReviewMultiplier;
+          }
+          // 工程师文化：tool_upgrade 事件效果X2
+          if (store.currentEvent.id === 'tool_upgrade' && store.selectedCulture && store.selectedCulture.id === 'engineer') {
+            bonus *= 2;
           }
           efficiency += bonus;
           addStep(store.currentEvent.name, (bonus >= 0 ? '+' : '') + bonus, efficiency);
@@ -249,12 +282,19 @@ const GameLogic = {
     // 测试部门
     if (store.departments.test) {
       const testDept = store.departments.test;
+      // 使用 baseEfficiency + 福利加成计算实际效率
+      let testEff = testDept.baseEfficiency;
+      store.activeWelfare.forEach(w => {
+        const activationCount = store.welfareActivationCount[w.id] || 1;
+        const decayFactor = Math.max(0.4, 1 - 0.2 * (activationCount - 1));
+        if (w.id === 'coffee') testEff *= 1.05 * decayFactor;
+        if (w.id === 'snack') testEff *= 1.03 * decayFactor;
+        if (w.id === 'tech_share' && w._selectedRole === 'test') testEff *= 1.25 * decayFactor;
+        if (w.id === 'code_review') testEff *= 0.9;
+      });
       const testFatigueMult = Utils.getFatigueState(testDept.fatigue).multiplier;
       const testErrorMult = 1 - testDept.errorRate / 100;
-      // 咖啡同样提升测试部门效率
-      const testCoffeeMult = hasCoffee ? 1.05 : 1;
-      // 自动化测试不再提供效率加成，改为降低出错率累积（在事件处理中实现）
-      const effectiveTestEff = testDept.efficiency * testFatigueMult * testErrorMult * testCoffeeMult;
+      const effectiveTestEff = testEff * testFatigueMult * testErrorMult;
       const testMult = 1 + effectiveTestEff / 1000;
       loc *= testMult;
       addStep('测试加成(有效' + this._fmt(effectiveTestEff) + ')', '×' + testMult.toFixed(4), loc);
@@ -263,12 +303,19 @@ const GameLogic = {
     // 审计部门
     if (store.departments.audit) {
       const auditDept = store.departments.audit;
+      // 使用 baseEfficiency + 福利加成计算实际效率
+      let auditEff = auditDept.baseEfficiency;
+      store.activeWelfare.forEach(w => {
+        const activationCount = store.welfareActivationCount[w.id] || 1;
+        const decayFactor = Math.max(0.4, 1 - 0.2 * (activationCount - 1));
+        if (w.id === 'coffee') auditEff *= 1.05 * decayFactor;
+        if (w.id === 'snack') auditEff *= 1.03 * decayFactor;
+        if (w.id === 'tech_share' && w._selectedRole === 'audit') auditEff *= 1.25 * decayFactor;
+        if (w.id === 'code_review') auditEff *= 0.9;
+      });
       const auditFatigueMult = Utils.getFatigueState(auditDept.fatigue).multiplier;
       const auditErrorMult = 1 - auditDept.errorRate / 100;
-      // 咖啡同样提升审计部门效率
-      const auditCoffeeMult = hasCoffee ? 1.05 : 1;
-      // 风险预警不再提供效率加成，改为提前1周预知负面事件（在事件生成中实现）
-      const effectiveAuditEff = auditDept.efficiency * auditFatigueMult * auditErrorMult * auditCoffeeMult;
+      const effectiveAuditEff = auditEff * auditFatigueMult * auditErrorMult;
       const auditMult = 1 + effectiveAuditEff / 2000;
       loc *= auditMult;
       addStep('审计加成(有效' + this._fmt(effectiveAuditEff) + ')', '×' + auditMult.toFixed(4), loc);
@@ -336,6 +383,40 @@ const GameLogic = {
       case 'safety_net':
         // 50%指标即算完成 - 在结算时检查
         break;
+      case 'snack':
+        // 下午茶点心：疲劳-5%，记录原始值用于回退
+        welfare._prevFatigue = {};
+        Object.entries(store.departments).forEach(([key, d]) => {
+          if (d) {
+            welfare._prevFatigue[key] = d.fatigue;
+            d.fatigue = Math.max(0, d.fatigue - 5);
+          }
+        });
+        break;
+      case 'overtime':
+        // 加班补贴：开发疲劳+15%，记录原始值用于回退
+        welfare._prevFatigue = {};
+        if (store.departments.dev) {
+          welfare._prevFatigue['dev'] = store.departments.dev.fatigue;
+          store.departments.dev.fatigue = Math.min(100, store.departments.dev.fatigue + 15);
+        }
+        break;
+      case 'code_review':
+        // 代码审查强化：全部门出错率-15%，记录原始值用于回退
+        welfare._prevErrorRate = {};
+        Object.entries(store.departments).forEach(([key, d]) => {
+          if (d) {
+            welfare._prevErrorRate[key] = d.errorRate;
+            d.errorRate = Math.max(0, Math.round(d.errorRate * 0.85));  // 出错率×0.85
+          }
+        });
+        break;
+      case 'tech_share':
+        // 技术分享会：随机选择一个部门效率+25%，记录选择用于回退和效率计算
+        const roles = ['dev', 'test', 'audit'];
+        welfare._selectedRole = roles[Math.floor(Math.random() * roles.length)];
+        // 效率加成在 calculateLOC 和 updateAllEfficiency 中处理
+        break;
     }
   },
 
@@ -353,7 +434,7 @@ const GameLogic = {
 
   // 结算回合
   settleTurn() {
-    const locProduced = this.calculateLOC();
+    let locProduced = this.calculateLOC();
     // 累计目标系统：上周期累计 + 本周期基础增量
     const baseSprintTarget = GAME_CONFIG.sprintTargets[store.currentSprint - 1] || 16;
     const previousAccumulated = store.currentSprint > 1 ? (store.adjustedSprintTarget || 0) : 0;
@@ -408,6 +489,12 @@ const GameLogic = {
             budgetChange -= penalty;
             budgetSteps.push({ label: store.currentEvent.name + '(不作为)', op: '-' + penalty, total: budgetChange });
           }
+          // LOC回退效果（Bug大爆发专属）
+          if (effect.locRollback) {
+            const rollbackAmount = locProduced * (effect.locRollback / 100);
+            locProduced = Math.max(0, locProduced - rollbackAmount);
+            budgetSteps.push({ label: '代码回退', op: '-' + rollbackAmount.toFixed(1) + 'K', total: budgetChange });
+          }
           // 需求膨胀：增量随周期数递增（最低10K，基础10K + 周期数×2K）
           if (effect.locIncrease) {
             const baseIncrease = 10; // 基础增量（最低10K）
@@ -439,8 +526,31 @@ const GameLogic = {
             const newErrorRate = Math.round(store.departments.dev.errorRate * (1 + errorRateEffect / 100));
             store.departments.dev.errorRate = Math.max(0, Math.min(100, newErrorRate));
           }
+        } else {
+          // 应对后：Bug大爆发和客户投诉效果减半
+          if (store.currentEvent.id === 'bug_outbreak') {
+            // LOC回退减半
+            const rollbackAmount = locProduced * (effect.locRollback / 100 / 2);
+            locProduced = Math.max(0, locProduced - rollbackAmount);
+            budgetSteps.push({ label: 'Bug修复(部分)', op: '-' + rollbackAmount.toFixed(1) + 'K', total: budgetChange });
+            // 出错率增加减半
+            if (store.departments.dev) {
+              const newErrorRate = Math.round(store.departments.dev.errorRate * (1 + effect.errorRate / 100 / 2));
+              store.departments.dev.errorRate = Math.max(0, Math.min(100, newErrorRate));
+            }
+          }
+          if (store.currentEvent.id === 'customer_complaint') {
+            // 预算损失减半
+            const penalty = Math.floor(effect.budgetPenalty / 2);
+            budgetChange -= penalty;
+            budgetSteps.push({ label: '客户安抚(部分)', op: '-' + penalty, total: budgetChange });
+            // 出错率增加减半
+            if (store.departments.dev) {
+              const newErrorRate = Math.round(store.departments.dev.errorRate * (1 + effect.errorRate / 100 / 2));
+              store.departments.dev.errorRate = Math.max(0, Math.min(100, newErrorRate));
+            }
+          }
         }
-        // 应对后：避免主要负面效果
       }
     }
 
@@ -467,7 +577,7 @@ const GameLogic = {
 
     // 里程碑奖励/惩罚（周期结束时用累计产出判定）
     if (store.currentTurn === GAME_CONFIG.turnsPerSprint) {
-      const sprintLOC = store.currentLOC - (store.sprintSettlementData?.previousLOC || 0);
+      const sprintLOC = store.currentLOC - (store.nextSprintStartLOC || 0);
       const metSprintTarget = sprintLOC >= sprintTarget;
       if (metSprintTarget) {
         // 达标奖励：预算 +8
@@ -480,6 +590,20 @@ const GameLogic = {
         Object.values(store.departments).forEach(d => {
           if (d) d.fatigue = Math.min(100, d.fatigue + 5);
         });
+      }
+    }
+
+    // 出错率随机回退机制
+    const devErrorRate = store.departments.dev ? store.departments.dev.errorRate : 0;
+    const rollbackRisk = Utils.calculateRollbackRisk(devErrorRate);
+    if (rollbackRisk.chance > 0 && locProduced > 0) {
+      const roll = Math.random() * 100;
+      if (roll < rollbackRisk.chance) {
+        // 触发回退
+        const rollbackPercent = Math.random() * rollbackRisk.maxRollback;
+        const rollbackAmount = locProduced * rollbackPercent;
+        locProduced -= rollbackAmount;
+        budgetSteps.push({ label: '代码Bug回退', op: '-' + rollbackAmount.toFixed(1) + 'K', total: budgetChange });
       }
     }
 
@@ -524,7 +648,9 @@ const GameLogic = {
       store.currentTurn = 1;
 
       // 周期结束：生成周期结算数据（在WeekSettlement页面显示）
-      const sprintLOC = store.currentLOC - (store.sprintSettlementData?.previousLOC || 0);
+      // 保存本周期开始时的 LOC（用于计算本周期产出）
+      const sprintStartLOC = store.nextSprintStartLOC || 0;
+      const sprintLOC = store.currentLOC - sprintStartLOC;
       const metTarget = sprintLOC >= sprintTarget;
       // 累计目标传递逻辑：
       // - 如果本周期有膨胀：adjustedSprintTarget 已更新，使用它
@@ -541,9 +667,11 @@ const GameLogic = {
         reward: metTarget ? 8 : 0,
         penalty: metTarget ? 0 : 2,
         fatiguePenalty: metTarget ? 0 : 5,
-        previousLOC: store.currentLOC,
+        previousLOC: sprintStartLOC,  // 保存本周期开始时的 LOC（用于显示）
         accumulatedTarget: finalAccumulated
       };
+      // 为下一周期记录起始 LOC（在 settlementData 之外单独记录）
+      store.nextSprintStartLOC = store.currentLOC;
       // 传递累计目标给下一周期
       store.adjustedSprintTarget = finalAccumulated;
       // 新周期开始：清除膨胀增量（已体现在 adjustedSprintTarget 中）

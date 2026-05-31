@@ -5,7 +5,10 @@ console.log('ElementPlus exists:', typeof ElementPlus);
 console.log('Store exists:', typeof store !== 'undefined');
 
 try {
-  var { createApp, ref, computed, onMounted, onBeforeUnmount } = Vue;
+  var { createApp, ref, computed, onMounted, onBeforeUnmount, watch } = Vue;
+  // reactive 已在 store.js 中声明，直接使用全局变量
+  // Element Plus 消息提示
+  var { ElMessage, ElMessageBox } = ElementPlus;
   console.log('Vue destructured successfully');
 } catch(e) {
   console.error('Vue destructuring failed:', e);
@@ -136,34 +139,61 @@ const ProjectRecruitment = {
   template: `
     <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 20px;">
       <h2 class="page-title">项目招聘会</h2>
-      <p class="page-subtitle">分工合作，取长补短</p>
+      <p class="page-subtitle">点击卡片查看候选人，刷新可获得新候选人</p>
       <div style="width: 100%; max-width: 400px; margin-bottom: 20px;">
-        <div v-for="role in roles" :key="role.key" class="employee-card" style="margin-bottom: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <h4>{{ role.label }}</h4>
-            <button
-              class="wireframe-btn refresh-btn"
-              :data-role="role.key"
-              style="padding: 4px 8px; font-size: 11px; min-width: 60px;"
-              :disabled="store.team[role.key] && store.team[role.key].refreshed"
-              @click="refreshEmployee(role.key)"
-            >
-              刷新
-            </button>
-          </div>
-          <div v-if="store.team[role.key]" style="font-size: 12px; line-height: 1.8;">
-            <div style="display: flex; justify-content: space-between;">
-              <span>岗位: {{ store.team[role.key].name }}</span>
-              <span
-                class="quality-badge"
-                :class="'quality-' + store.team[role.key].quality"
-              ></span>
+        <div v-for="role in roles" :key="role.key"
+             class="flip-card-container"
+             :style="{ cursor: canFlip(role.key) ? 'pointer' : 'default' }"
+             @click="canFlip(role.key) && flipToFront(role.key)">
+          <div class="flip-card-inner" :class="{ 'flipped': flippedRoles[role.key] }">
+            <!-- 背面 -->
+            <div class="flip-card-back"
+                 :class="'quality-glow-' + (store.team[role.key]?.quality || 'white')"
+                 :style="{ background: getQualityColor(store.team[role.key]?.quality) }">
+              <h4 style="margin-bottom: 8px; text-align: center;">{{ role.label }}</h4>
+              <div style="font-size: 12px; color: #333; text-align: center; padding: 10px;">
+                <div v-if="!store.team[role.key]?.refreshed">📋 点击查看候选人</div>
+                <div v-else>📋 点击查看新候选人</div>
+              </div>
+              <button
+                v-if="!store.team[role.key]?.refreshed"
+                class="wireframe-btn refresh-btn"
+                :data-role="role.key"
+                style="display: block; margin: 8px auto 0; padding: 4px 8px; font-size: 11px; min-width: 60px; background: #fff; border-color: #000;"
+                @click.stop="refreshEmployee(role.key)"
+              >
+                刷新
+              </button>
+              <div v-else style="text-align: center; font-size: 11px; color: #333; margin-top: 8px;">
+                已刷新 ✓
+              </div>
             </div>
-            <div>效率: {{ store.team[role.key].efficiency }}</div>
-            <div>疲劳速度: {{ store.team[role.key].fatigueSpeed }}</div>
-            <div>薪资: {{ store.team[role.key].salary }}</div>
-            <div>出错率: {{ store.team[role.key].errorRate }}%</div>
-            <div v-if="store.team[role.key].trait" style="color: #0066cc;">特性: {{ store.team[role.key].trait }}</div>
+            <!-- 正面 -->
+            <div class="flip-card-front"
+                 :class="'quality-glow-' + (store.team[role.key]?.quality || 'white')">
+              <h4 style="text-align: center; margin-bottom: 6px;">{{ role.label }}</h4>
+              <div v-if="store.team[role.key]" style="font-size: 11px; line-height: 1.5; text-align: center;">
+                <div style="font-weight: bold;">{{ store.team[role.key].name }}</div>
+                <div style="display: flex; justify-content: center; margin: 4px 0;">
+                  <span class="quality-badge" :class="'quality-' + store.team[role.key].quality"></span>
+                </div>
+                <div>效率: {{ store.team[role.key].efficiency }} | 疲劳: {{ store.team[role.key].fatigueSpeed }}</div>
+                <div>薪资: {{ store.team[role.key].salary }} | 出错: {{ store.team[role.key].errorRate }}%</div>
+                <div v-if="store.team[role.key].trait" style="color: #0066cc;">特性: {{ store.team[role.key].trait }}</div>
+              </div>
+              <button
+                v-if="!store.team[role.key]?.refreshed"
+                class="wireframe-btn refresh-btn"
+                :data-role="role.key"
+                style="display: block; margin: 6px auto 0; padding: 4px 8px; font-size: 11px; min-width: 60px;"
+                @click.stop="refreshEmployee(role.key)"
+              >
+                刷新
+              </button>
+              <div v-else style="text-align: center; font-size: 11px; color: #4CAF50; margin-top: 6px;">
+                已刷新 ✓
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -177,16 +207,54 @@ const ProjectRecruitment = {
       { key: 'audit', label: '审计' }
     ];
 
+    // 翻转状态：true=正面，false=背面
+    const flippedRoles = reactive({
+      dev: false,
+      test: false,
+      audit: false
+    });
+
+    // 品质颜色映射
+    const getQualityColor = (quality) => {
+      const colors = {
+        white: '#ccc',     // 初级 - 灰色
+        green: '#90ee90',  // 中级 - 浅绿
+        yellow: '#ffd700'  // 高级 - 金色
+      };
+      return colors[quality] || '#ccc';
+    };
+
     // 初始化员工
     if (!store.team.dev) store.team.dev = Utils.generateEmployee('dev');
     if (!store.team.test) store.team.test = Utils.generateEmployee('test');
     if (!store.team.audit) store.team.audit = Utils.generateEmployee('audit');
 
+    // 判断是否可以翻转（背面时可以翻转，正面+已刷新则锁定）
+    const canFlip = (role) => {
+      if (flippedRoles[role]) return false;  // 已经是正面，不能再翻
+      if (store.team[role]?.refreshed && flippedRoles[role]) return false;  // 已刷新且已翻正面，锁定
+      return true;  // 背面状态，可以翻
+    };
+
+    // 翻转到正面
+    const flipToFront = (role) => {
+      if (!flippedRoles[role]) {
+        flippedRoles[role] = true;
+      }
+    };
+
+    // 刷新员工：回到背面 + 更新员工
+    const refreshEmployee = (role) => {
+      if (store.team[role] && !store.team[role].refreshed) {
+        flippedRoles[role] = false;  // 回到背面
+        store.team[role] = Utils.generateEmployee(role);
+        store.team[role].refreshed = true;
+      }
+    };
+
     // 页面加载时激活 recruitment 引导
-    // 条件：新手路线 + kickoff 引导已完成（或跳过） + 本页面引导未激活
     onMounted(() => {
       if (store.route === 'novice' && !store.hasCompletedTutorial) {
-        // 延迟激活，确保 kickoff 引导状态已清除
         setTimeout(() => {
           if (!store.tutorialActive || store.tutorialContext !== 'recruitment') {
             store.tutorialActive = true;
@@ -197,13 +265,6 @@ const ProjectRecruitment = {
         }, 100);
       }
     });
-
-    const refreshEmployee = (role) => {
-      if (store.team[role] && !store.team[role].refreshed) {
-        store.team[role] = Utils.generateEmployee(role);
-        store.team[role].refreshed = true;
-      }
-    };
 
     const startGame = () => {
       GameLogic.initNewGame();
@@ -221,7 +282,7 @@ const ProjectRecruitment = {
       }
     };
 
-    return { store, roles, refreshEmployee, startGame };
+    return { store, roles, flippedRoles, Utils, canFlip, flipToFront, getQualityColor, refreshEmployee, startGame };
   }
 };
 
@@ -231,58 +292,69 @@ const GameMain = {
     <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 10px; padding-bottom: 80px;">
       <!-- 顶部标题栏：显示文化标语 -->
       <div class="culture-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 400px; margin-bottom: 10px; padding: 10px; border: 2px solid #000; background: #f8f8f8;">
-        <div class="culture-tag" style="font-size: 12px; font-weight: bold;">
+        <div class="culture-tag" style="font-size: 14px; font-weight: bold;">
           {{ store.selectedCulture ? store.selectedCulture.name : '未选择文化' }}
         </div>
-        <div class="culture-slogan" style="font-size: 11px; color: #666; text-align: center; flex: 1; padding: 0 10px;">
+        <div class="culture-slogan" style="font-size: 13px; color: #555; text-align: center; flex: 1; padding: 0 10px; font-weight: 500;">
           {{ cultureSlogan }}
         </div>
         <button class="help-btn wireframe-btn" style="padding: 4px 8px; min-width: 30px;" @click="showHelp">?</button>
       </div>
 
-      <!-- 数据面板 -->
-      <div class="data-panel" style="max-width: 400px;">
-        <div class="panel-title">数据面板</div>
-        <div class="sprint-info" style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
-          <span>当前周期: {{ store.currentSprint }}/{{ totalSprints }}</span>
-          <span>回合数: {{ store.currentTurn }}/{{ turnsPerSprint }}</span>
+      <!-- 独立事件区（醒目显示） -->
+      <div
+        v-if="store.currentEvent"
+        class="event-panel event-standalone"
+        :class="{
+          'negative-event': store.currentEvent.type === 'negative',
+          'positive-event': store.currentEvent.type === 'positive',
+          'event-slide-in': eventAnimating
+        }"
+        style="width: 100%; max-width: 400px; margin-bottom: 10px; padding: 10px; background: #fff;"
+      >
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <strong style="font-size: 14px;">⚡ 公司风云</strong>
+          <span v-if="store.currentEvent.type === 'positive'" style="font-size: 12px; color: #4CAF50;">✅ 正面</span>
+          <span v-if="store.currentEvent.type === 'negative'" style="font-size: 12px; color: #f44336;">⚠️ 负面</span>
         </div>
-        <div class="summary-panel" style="font-size: 11px; margin-bottom: 8px;">
-          <div style="border: 1px solid #000; padding: 6px; margin-bottom: 4px;">
-            <strong>汇总洞察</strong>
-            <div>目标: {{ sprintTargetDisplay }}</div>
-            <div>当前累计: {{ store.currentLOC.toFixed(1) }}K</div>
-          </div>
+        <div style="font-size: 12px; margin: 4px 0; font-weight: bold;">{{ store.currentEvent.name }}</div>
+        <div style="font-size: 11px; color: #666; margin-bottom: 6px;">{{ store.currentEvent.desc }}</div>
+        <!-- 负面事件按钮区域：未处理时显示 -->
+        <div v-if="store.currentEvent.type === 'negative' && !store.eventResolved" style="display: flex; gap: 8px; margin-top: 6px;">
+          <button class="event-action wireframe-btn" style="padding: 4px 10px; font-size: 11px;" :disabled="store.budget < store.currentEvent.cost" @click="handleEvent('deal')">
+            应对(花费{{ store.currentEvent.cost }}预算)
+          </button>
+          <button class="event-ignore wireframe-btn" style="padding: 4px 10px; font-size: 11px;" @click="handleEvent('ignore')">
+            不作为
+          </button>
         </div>
-        <div class="event-panel" style="border: 1px solid #000; padding: 6px; margin-bottom: 8px;" v-if="store.currentEvent">
-          <strong>公司风云</strong>
-          <div style="font-size: 11px; margin: 4px 0;">{{ store.currentEvent.name }}</div>
-          <div style="font-size: 10px; color: #666; margin-bottom: 4px;">{{ store.currentEvent.desc }}</div>
-          <!-- 负面事件按钮区域：未处理时显示 -->
-          <div v-if="store.currentEvent.type === 'negative' && !store.eventResolved" style="display: flex; gap: 8px; margin-top: 4px;">
-            <button class="event-action wireframe-btn" style="padding: 2px 6px; font-size: 10px; min-width: 60px;" :disabled="store.budget < store.currentEvent.cost" @click="handleEvent('deal')">
-              应对(花费{{ store.currentEvent.cost }}预算)
-            </button>
-            <button class="event-ignore wireframe-btn" style="padding: 2px 6px; font-size: 10px; min-width: 60px;" @click="handleEvent('ignore')">
-              不作为
-            </button>
-          </div>
-          <!-- 已处理状态显示 -->
-          <div v-if="store.currentEvent.type === 'negative' && store.eventResolved" style="font-size: 10px; margin-top: 4px;">
-            <span v-if="store.eventHandled" style="color: #4CAF50;">✅ 已应对</span>
-            <span v-if="!store.eventHandled" style="color: #f44336;">⚠️ 已选择不作为</span>
-          </div>
-          <div v-if="store.predictedEvent" style="font-size: 10px; color: #0066cc; margin-top: 4px; border-top: 1px dashed #ccc; padding-top: 4px;">
-            🔮 数据预知: 下一个事件倾向为<strong>{{ store.predictedEvent.type === 'negative' ? '负面' : '正面' }}</strong>
-          </div>
-          <!-- 风险预警预知（高级审计特性） -->
-          <div v-if="store.auditPredictedEvent" style="font-size: 10px; color: #ff6600; margin-top: 4px; border-top: 1px dashed #ccc; padding-top: 4px;">
-            ⚠️ 风险预警: 下回合可能遭遇<strong>{{ store.auditPredictedEvent.name }}</strong>
-            <div style="font-size: 9px; color: #999;">{{ store.auditPredictedEvent.desc }}</div>
-          </div>
+        <!-- 已处理状态显示 -->
+        <div v-if="store.currentEvent.type === 'negative' && store.eventResolved" style="font-size: 11px; margin-top: 6px;">
+          <span v-if="store.eventHandled" style="color: #4CAF50;">✅ 已应对</span>
+          <span v-if="!store.eventHandled" style="color: #f44336;">⚠️ 已选择不作为</span>
         </div>
-        <div class="budget-panel" style="font-size: 12px;">
-          <strong>可支配预算: {{ store.budget }}</strong>
+        <!-- 预知信息 -->
+        <div v-if="store.predictedEvent" style="font-size: 10px; color: #0066cc; margin-top: 6px; border-top: 1px dashed #ccc; padding-top: 6px;">
+          🔮 数据预知: 下一个事件倾向为<strong>{{ store.predictedEvent.type === 'negative' ? '负面' : '正面' }}</strong>
+        </div>
+        <div v-if="store.auditPredictedEvent" style="font-size: 10px; color: #ff6600; margin-top: 6px; border-top: 1px dashed #ccc; padding-top: 6px;">
+          ⚠️ 风险预警: 下回合可能遭遇<strong>{{ store.auditPredictedEvent.name }}</strong>
+        </div>
+      </div>
+
+      <!-- 核心数据面板（精简版） -->
+      <div class="data-panel" style="max-width: 400px; background: #f5f5f5;">
+        <div class="panel-title">核心数据</div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px;">
+          <span>周期: {{ store.currentSprint }}/{{ totalSprints }}</span>
+          <span>回合: {{ store.currentTurn }}/{{ turnsPerSprint }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-top: 1px solid #000;">
+          <span>目标: {{ sprintTargetDisplay }}</span>
+          <span>累计: {{ store.currentLOC.toFixed(1) }}K</span>
+        </div>
+        <div style="font-size: 14px; font-weight: bold; padding: 6px 0; border-top: 1px solid #000;">
+          💰 预算: {{ store.budget }}
         </div>
       </div>
 
@@ -293,13 +365,30 @@ const GameMain = {
           <div
             v-for="card in store.welfareCards"
             :key="card.uid"
-            class="welfare-card"
-            :class="{ active: card.active }"
-            @click="toggleWelfare(card)"
+            class="welfare-flip-container"
           >
-            <div style="font-weight: bold; font-size: 12px;">{{ card.name }}</div>
-            <div style="font-size: 10px; color: #666;">{{ card.desc }}</div>
-            <div style="font-size: 10px; margin-top: 4px;">花费: {{ card.cost || 0 }} 预算</div>
+            <div class="welfare-flip-inner" :class="{ 'flipped': welfareFlipped[card.uid] }">
+              <!-- 背面：点击翻转 -->
+              <div
+                class="welfare-flip-back"
+                :style="{ cursor: store.budget >= 1 ? 'pointer' : 'not-allowed' }"
+                @click="flipWelfare(card)"
+              >
+                <div class="welfare-back-pattern">🎁</div>
+                <div class="welfare-cost-hint">开牌需花费1预算</div>
+              </div>
+              <!-- 正面：点击激活/取消 -->
+              <div
+                class="welfare-flip-front welfare-card"
+                :class="{ active: card.active, 'welfare-active-glow': card.active }"
+                style="cursor: pointer;"
+                @click="toggleWelfare(card)"
+              >
+                <div style="font-weight: bold; font-size: 12px;">{{ card.name }}</div>
+                <div style="font-size: 10px; color: #666;">{{ card.desc }}</div>
+                <div style="font-size: 10px; margin-top: 4px;">花费: {{ card.cost || 0 }} 预算</div>
+              </div>
+            </div>
           </div>
         </div>
         <button class="welfare-refresh wireframe-btn" style="width: 100%; font-size: 11px;" @click="refreshWelfare">
@@ -318,12 +407,20 @@ const GameMain = {
 
       <!-- 三部门卡片区 -->
       <div style="width: 100%; max-width: 400px; margin: 10px 0;">
-        <div v-for="dept in displayDepts" :key="dept.role" :class="'dept-card ' + dept.role" style="margin-bottom: 10px;">
-          <div class="dept-title">{{ dept.name }}</div>
-          <div style="font-size: 12px; line-height: 1.8;">
-            <div>{{ dept.role === 'dev' ? '开发效率' : dept.role === 'test' ? '测试效率' : '风险控制' }}: {{ dept.efficiency }}</div>
-            <div>疲劳程度: {{ Math.round(dept.fatigue) }}% {{ Utils.getFatigueState(dept.fatigue).emoji }}</div>
-            <div>出错率: {{ dept.errorRate }}%</div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+          <div v-for="dept in displayDepts" :key="dept.role" :class="'dept-card ' + dept.role">
+            <div class="dept-title">{{ dept.name }}</div>
+            <div style="font-size: 11px; line-height: 1.6;">
+              <div :class="{ 'efficiency-highlight': highlightState[dept.role + 'Efficiency'] }">
+                {{ dept.role === 'dev' ? '效率' : dept.role === 'test' ? '效率' : '风控' }}: {{ dept.efficiency }}
+              </div>
+              <div :class="{ 'fatigue-highlight': highlightState[dept.role + 'Fatigue'] }">
+                疲劳: {{ Math.round(dept.fatigue) }}% {{ Utils.getFatigueState(dept.fatigue).emoji }}
+              </div>
+              <div :style="{ color: Utils.getErrorRateLevel(dept.errorRate).color }" :class="{ 'errorRate-highlight': highlightState[dept.role + 'ErrorRate'] }">
+                出错: {{ dept.errorRate }}% {{ Utils.getErrorRateLevel(dept.errorRate).emoji }}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -349,10 +446,59 @@ const GameMain = {
   setup() {
     const showEventModal = ref(false);
     const eventModalData = ref({});
+    const eventAnimating = ref(false);  // 事件动画状态
+
+    // 福利卡翻转状态：记录每张卡是否已翻到正面
+    const welfareFlipped = reactive({});
+
+    // 数值高亮状态：记录哪些数值需要闪烁
+    const highlightState = reactive({
+      devEfficiency: false,
+      devFatigue: false,
+      devErrorRate: false,
+      testEfficiency: false,
+      testFatigue: false,
+      testErrorRate: false,
+      auditEfficiency: false,
+      auditFatigue: false,
+      auditErrorRate: false
+    });
+
+    // 触发高亮效果
+    const triggerHighlight = (type) => {
+      highlightState[type] = true;
+      setTimeout(() => {
+        highlightState[type] = false;
+      }, 800);
+    };
 
     const totalSprints = GAME_CONFIG.totalSprints;
     const turnsPerSprint = GAME_CONFIG.turnsPerSprint;
     const totalTarget = GAME_CONFIG.totalTarget;
+
+    // 初始化福利卡翻转状态（全部为背面）
+    const initWelfareFlipped = () => {
+      store.welfareCards.forEach(card => {
+        welfareFlipped[card.uid] = false;
+      });
+    };
+
+    // 监听事件变化，触发滑入动画
+    let lastEventId = null;
+    watch(
+      () => store.currentEvent,
+      (newEvent) => {
+        if (newEvent && newEvent.id !== lastEventId) {
+          lastEventId = newEvent.id;
+          eventAnimating.value = true;
+          // 动画结束后移除 class
+          setTimeout(() => {
+            eventAnimating.value = false;
+          }, 600);
+        }
+      },
+      { immediate: true }
+    );
 
     // 文化标语
     const cultureSlogan = computed(() => {
@@ -417,16 +563,44 @@ const GameMain = {
         store.currentEvent = Utils.generateEvent(store.selectedCulture);
       }
       // 重新计算显示效率（处理过期福利卡被移除的情况）
-      updateDevEfficiency();
+      updateAllEfficiency();
+      // 初始化福利卡翻转状态
+      initWelfareFlipped();
     });
 
+    // 监听福利卡列表变化（只在数组长度变化时重置，不监听 deep）
+    watch(
+      () => store.welfareCards.length,
+      () => {
+        initWelfareFlipped();
+      }
+    );
+
+    // 监听福利卡 UID 变化（新卡生成时重置）
+    watch(
+      () => store.welfareCards.map(c => c.uid).join(','),
+      () => {
+        initWelfareFlipped();
+      }
+    );
+
+    // 翻转福利卡（花费1预算）
+    const flipWelfare = (card) => {
+      // 已经翻转或预算不足，不做任何操作
+      if (welfareFlipped[card.uid] || store.budget < 1) {
+        if (store.budget < 1) ElMessage.warning('预算不足，无法开牌！');
+        return;
+      }
+      store.budget -= 1;  // 开牌花费1预算，不退还
+      welfareFlipped[card.uid] = true;
+    };
+
     const showHelp = () => {
-      alert('帮助信息：\n\n' +
-        '· 开发部门负责产出代码\n' +
-        '· 测试部门减少代码回退\n' +
-        '· 审计部门降低事件概率\n' +
-        '· 疲劳过高会降低效率\n' +
-        '· 合理使用福利提升产出');
+      ElMessageBox.alert(
+        '· 开发部门负责产出代码\n· 测试部门减少代码回退\n· 审计部门降低事件概率\n· 疲劳过高会降低效率\n· 合理使用福利提升产出',
+        '帮助信息',
+        { confirmButtonText: '知道了' }
+      );
     };
 
     const handleEvent = (action) => {
@@ -435,7 +609,7 @@ const GameMain = {
 
       if (action === 'deal') {
         if (store.budget < (store.currentEvent.cost || 0)) {
-          alert('预算不足，无法应对！');
+          ElMessage.warning('预算不足，无法应对！');
           return;
         }
         eventModalData.value = store.currentEvent;
@@ -455,7 +629,7 @@ const GameMain = {
           store.eventHandled = true;
           store.eventResolved = true;
         } else {
-          alert('预算不足，无法应对！');
+          ElMessage.warning('预算不足，无法应对！');
         }
       } else if (action === 'ignore') {
         store.eventHandled = false;
@@ -464,20 +638,30 @@ const GameMain = {
       showEventModal.value = false;
     };
 
-    // 根据 baseEfficiency + 当前激活福利重新计算开发部门显示效率
-    const updateDevEfficiency = () => {
-      const dept = store.departments.dev;
-      if (!dept) return;
-      let eff = dept.baseEfficiency;
-      store.activeWelfare.forEach(w => {
-        if (w.id === 'coffee') eff *= 1.05;
-        if (w.id === 'hackathon') eff *= 1.8;
+    // 根据 baseEfficiency + 当前激活福利重新计算所有部门显示效率
+    const updateAllEfficiency = () => {
+      ['dev', 'test', 'audit'].forEach(role => {
+        const dept = store.departments[role];
+        if (!dept) return;
+        let eff = dept.baseEfficiency;
+        store.activeWelfare.forEach(w => {
+          if (w.id === 'coffee') eff *= 1.05;  // 全部门效率+5%
+          if (w.id === 'snack') eff *= 1.03;   // 全部门效率+3%
+          if (w.id === 'overtime' && role === 'dev') eff *= 1.3;  // 开发效率+30%
+          if (w.id === 'code_review') eff *= 0.9;  // 全部门效率-10%
+          if (w.id === 'tech_share' && w._selectedRole === role) eff *= 1.25;  // 随机部门效率+25%
+          if (w.id === 'hackathon' && role === 'dev') eff *= 1.8;  // 只有开发效率+80%
+        });
+        dept.efficiency = Math.round(eff);
       });
-      dept.efficiency = Math.round(eff);
     };
 
     const toggleWelfare = (card) => {
+      // 只有正面状态下才能激活/取消
+      if (!welfareFlipped[card.uid]) return;
+
       if (card.active) {
+        // 取消当前激活的卡
         card.active = false;
         store.activeWelfare = store.activeWelfare.filter(w => w.uid !== card.uid);
         // 回退永久性效果
@@ -488,6 +672,25 @@ const GameMain = {
             }
           });
         }
+        if (card.id === 'snack' && card._prevFatigue) {
+          Object.entries(store.departments).forEach(([key, d]) => {
+            if (d && card._prevFatigue[key] !== undefined) {
+              d.fatigue = card._prevFatigue[key];
+            }
+          });
+        }
+        if (card.id === 'overtime' && card._prevFatigue) {
+          if (store.departments.dev && card._prevFatigue['dev'] !== undefined) {
+            store.departments.dev.fatigue = card._prevFatigue['dev'];
+          }
+        }
+        if (card.id === 'code_review' && card._prevErrorRate) {
+          Object.entries(store.departments).forEach(([key, d]) => {
+            if (d && card._prevErrorRate[key] !== undefined) {
+              d.errorRate = card._prevErrorRate[key];
+            }
+          });
+        }
         if (card.id === 'training' && card._prevErrorRate) {
           Object.entries(store.departments).forEach(([key, d]) => {
             if (d && card._prevErrorRate[key] !== undefined) {
@@ -495,20 +698,64 @@ const GameMain = {
             }
           });
         }
-        // 退还已花费的预算
+        // 退还已花费的预算（不含开牌费用）
         store.budget += (card.cost || 0);
         // 重新计算显示效率
-        updateDevEfficiency();
+        updateAllEfficiency();
       } else {
+        // 四选一逻辑：先自动取消其他已激活的卡
+        store.welfareCards.forEach(c => {
+          if (c.active && c.uid !== card.uid) {
+            c.active = false;
+            store.activeWelfare = store.activeWelfare.filter(w => w.uid !== c.uid);
+            // 回退永久性效果
+            if (c.id === 'outing' && c._prevFatigue) {
+              Object.entries(store.departments).forEach(([key, d]) => {
+                if (d && c._prevFatigue[key] !== undefined) {
+                  d.fatigue = c._prevFatigue[key];
+                }
+              });
+            }
+            if (c.id === 'snack' && c._prevFatigue) {
+              Object.entries(store.departments).forEach(([key, d]) => {
+                if (d && c._prevFatigue[key] !== undefined) {
+                  d.fatigue = c._prevFatigue[key];
+                }
+              });
+            }
+            if (c.id === 'overtime' && c._prevFatigue) {
+              if (store.departments.dev && c._prevFatigue['dev'] !== undefined) {
+                store.departments.dev.fatigue = c._prevFatigue['dev'];
+              }
+            }
+            if (c.id === 'code_review' && c._prevErrorRate) {
+              Object.entries(store.departments).forEach(([key, d]) => {
+                if (d && c._prevErrorRate[key] !== undefined) {
+                  d.errorRate = c._prevErrorRate[key];
+                }
+              });
+            }
+            if (c.id === 'training' && c._prevErrorRate) {
+              Object.entries(store.departments).forEach(([key, d]) => {
+                if (d && c._prevErrorRate[key] !== undefined) {
+                  d.errorRate = c._prevErrorRate[key];
+                }
+              });
+            }
+            // 退还已花费的预算
+            store.budget += (c.cost || 0);
+          }
+        });
+
         // 检查预算是否足够
         const cost = card.cost || 0;
         if (store.budget < cost) {
-          alert('预算不足，无法激活该福利！');
+          ElMessage.warning('预算不足，无法激活该福利！');
           return;
         }
         // 检查责任兜底的 LOC 条件
         if (card.requireLOCBelow && store.currentLOC / GAME_CONFIG.totalTarget >= card.requireLOCBelow) {
-          alert('当前进度已超过' + Math.round(card.requireLOCBelow * 100) + '%，无法激活责任兜底！');
+          ElMessage.warning('当前进度已超过' + Math.round(card.requireLOCBelow * 100) + '%，无法激活责任兜底！');
           return;
         }
         store.budget -= cost;
@@ -521,17 +768,86 @@ const GameMain = {
           store.usedOncePerGame.push(card.id);
         }
         GameLogic.applyWelfare(card);
+        // 触发数值高亮效果
+        triggerWelfareHighlight(card);
         // 重新计算显示效率
-        updateDevEfficiency();
+        updateAllEfficiency();
+      }
+    };
+
+    // 根据福利卡类型触发对应数值的高亮
+    const triggerWelfareHighlight = (card) => {
+      switch (card.id) {
+        case 'coffee':
+          // 全部门效率提高
+          triggerHighlight('devEfficiency');
+          triggerHighlight('testEfficiency');
+          triggerHighlight('auditEfficiency');
+          break;
+        case 'outing':
+          // 恢复全部门疲劳
+          triggerHighlight('devFatigue');
+          triggerHighlight('testFatigue');
+          triggerHighlight('auditFatigue');
+          break;
+        case 'training':
+          // 降低出错率
+          triggerHighlight('devErrorRate');
+          triggerHighlight('testErrorRate');
+          triggerHighlight('auditErrorRate');
+          break;
+        case 'gym':
+        case 'flexible':
+          // 疲劳相关
+          triggerHighlight('devFatigue');
+          triggerHighlight('testFatigue');
+          triggerHighlight('auditFatigue');
+          break;
+        case 'hackathon':
+          // 开发效率大幅提高
+          triggerHighlight('devEfficiency');
+          break;
+        case 'snack':
+          // 全部门效率+3%，疲劳-5%
+          triggerHighlight('devEfficiency');
+          triggerHighlight('testEfficiency');
+          triggerHighlight('auditEfficiency');
+          triggerHighlight('devFatigue');
+          triggerHighlight('testFatigue');
+          triggerHighlight('auditFatigue');
+          break;
+        case 'overtime':
+          // 开发效率+30%，疲劳+15%
+          triggerHighlight('devEfficiency');
+          triggerHighlight('devFatigue');
+          break;
+        case 'code_review':
+          // 全部门出错率-15%，效率-10%
+          triggerHighlight('devEfficiency');
+          triggerHighlight('testEfficiency');
+          triggerHighlight('auditEfficiency');
+          triggerHighlight('devErrorRate');
+          triggerHighlight('testErrorRate');
+          triggerHighlight('auditErrorRate');
+          break;
+        case 'tech_share':
+          // 随机部门效率+25%，根据选择的部门触发高亮
+          const selectedRole = card._selectedRole;
+          if (selectedRole) {
+            triggerHighlight(selectedRole + 'Efficiency');
+          }
+          break;
       }
     };
 
     const refreshWelfare = () => {
       if (GameLogic.refreshWelfare()) {
-        alert('福利卡已刷新！');
-        updateDevEfficiency();
+        // 刷新成功，重置所有福利卡到背面状态
+        initWelfareFlipped();
+        ElMessage.success('福利卡已刷新！');
+        updateAllEfficiency();
       } else {
-        alert('预算不足！');
+        ElMessage.warning('预算不足！');
       }
     };
 
@@ -544,8 +860,9 @@ const GameMain = {
     return {
       store, Utils, totalSprints, turnsPerSprint, totalTarget,
       cultureSlogan, sprintTarget, sprintTargetDisplay, locProgress, welfareRefreshCost, displayDepts,
-      showEventModal, eventModalData, showHelp, handleEvent,
-      confirmEventAction, toggleWelfare, refreshWelfare, nextTurn
+      showEventModal, eventModalData, eventAnimating, showHelp, handleEvent,
+      confirmEventAction, toggleWelfare, refreshWelfare,
+      welfareFlipped, flipWelfare, highlightState, nextTurn
     };
   }
 };
@@ -756,12 +1073,16 @@ const TutorialOverlay = {
   template: `
     <div class="tutorial-overlay">
       <div class="tutorial-darken" @click="nextStep"></div>
-      <!-- 高亮框：突出显示目标元素 -->
-      <div v-if="currentStep && highlightStyle" class="tutorial-highlight" :style="highlightStyle"></div>
-      <!-- 提示框 -->
-      <div v-if="currentStep && targetRect" class="tutorial-tooltip" :style="tooltipStyle" @click.stop>
+      <!-- 高亮框：突出显示目标元素（位置稳定后才显示） -->
+      <div v-if="currentStep && positionStable && highlightStyle" class="tutorial-highlight" :style="highlightStyle"></div>
+      <!-- 提示框（位置稳定后才显示） -->
+      <div v-if="currentStep && positionStable && targetRect" class="tutorial-tooltip" :style="tooltipStyle" @click.stop>
         {{ currentStep.text }}
         <div style="font-size: 11px; color: #666; margin-top: 8px; text-align: center;">点击空白处继续</div>
+      </div>
+      <!-- 加载提示（位置未稳定时显示） -->
+      <div v-if="currentStep && !positionStable" class="tutorial-loading" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 12px; color: #fff;">
+        正在定位...
       </div>
     </div>
   `,
@@ -771,18 +1092,84 @@ const TutorialOverlay = {
       return store.tutorialSteps[store.tutorialStep];
     });
 
+    // 位置稳定标记
+    const positionStable = ref(false);
+    // 上一次记录的位置
+    let lastPosition = null;
+    // 稳定计数器（连续相同位置的帧数）
+    let stableCount = 0;
+    // rAF ID 用于取消
+    let rafId = null;
+
     // 计算目标元素的位置矩形
-    const targetRect = computed(() => {
+    const targetRect = ref(null);
+
+    // 检测位置稳定的函数
+    const checkPositionStability = () => {
       const step = currentStep.value;
-      if (!step || !step.target) return null;
+      if (!step || !step.target) {
+        positionStable.value = false;
+        return;
+      }
 
       const targetEl = document.querySelector(step.target);
-      if (!targetEl) return null;
+      if (!targetEl) {
+        positionStable.value = false;
+        // 继续检测
+        rafId = requestAnimationFrame(checkPositionStability);
+        return;
+      }
 
       // 滚动到目标元素，确保可见
       targetEl.scrollIntoView({ behavior: 'instant', block: 'center' });
 
-      return targetEl.getBoundingClientRect();
+      const rect = targetEl.getBoundingClientRect();
+      const currentPosition = `${rect.top},${rect.left},${rect.width},${rect.height}`;
+
+      // 比较位置是否变化
+      if (lastPosition === currentPosition) {
+        stableCount++;
+        // 连续3帧位置相同，认为稳定
+        if (stableCount >= 3) {
+          positionStable.value = true;
+          targetRect.value = rect;
+          return;
+        }
+      } else {
+        // 位置变化，重置计数
+        stableCount = 0;
+        lastPosition = currentPosition;
+      }
+
+      // 继续检测
+      rafId = requestAnimationFrame(checkPositionStability);
+    };
+
+    // 监听引导步骤变化，重新检测位置
+    watch(currentStep, (newStep) => {
+      // 重置状态
+      positionStable.value = false;
+      lastPosition = null;
+      stableCount = 0;
+      targetRect.value = null;
+
+      // 取消之前的检测
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+
+      if (newStep) {
+        // 开始新的位置检测
+        rafId = requestAnimationFrame(checkPositionStability);
+      }
+    }, { immediate: true });
+
+    // 清理
+    onBeforeUnmount(() => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
     });
 
     // 高亮框样式
@@ -790,9 +1177,12 @@ const TutorialOverlay = {
       const rect = targetRect.value;
       if (!rect) return null;
 
+      // 添加小的左偏移补偿（某些CSS可能影响定位）
+      const leftOffset = -2;
+
       return {
         top: rect.top + 'px',
-        left: rect.left + 'px',
+        left: (rect.left + leftOffset) + 'px',
         width: rect.width + 'px',
         height: rect.height + 'px'
       };
@@ -861,7 +1251,7 @@ const TutorialOverlay = {
       }
     };
 
-    return { store, currentStep, targetRect, highlightStyle, tooltipStyle, nextStep };
+    return { store, currentStep, positionStable, targetRect, highlightStyle, tooltipStyle, nextStep };
   }
 };
 
@@ -882,7 +1272,9 @@ const app = createApp({
   },
   template: `
     <div class="app-container">
-      <component :is="store.currentPage"></component>
+      <transition name="page-fade" mode="out-in">
+        <component :is="store.currentPage" :key="store.currentPage"></component>
+      </transition>
       <TutorialOverlay v-if="store.tutorialActive" />
     </div>
   `

@@ -10,13 +10,13 @@ const GAME_CONFIG = {
 // 公司文化配置
 const CULTURES = [
   { id: 'normal', name: '一般管理', desc: '无奖励无惩罚', slogan: '稳扎稳打，步步为营', effects: {} },
-  { id: 'free_range', name: '散养文化', desc: '开发效率降低30%，疲劳度固定为0', slogan: '自由随性，快乐至上', effects: { devEfficiency: -30, fatigueFixed: true } },
-  { id: 'opportunism', name: '投机主义', desc: '每回合预算+8，极大提高负面事件概率', slogan: '赌一把赢一把', effects: { budgetBonus: 8, negativeEventChance: 50 } },
-  { id: 'wolf', name: '狼性文化', desc: '开发效率+100%，疲劳度增加+40%，提高负面事件概率', slogan: '不疯魔不成活', effects: { devEfficiency: 100, fatigueSpeed: 40, negativeEventChance: 30 } },
-  { id: 'engineer', name: '工程师文化', desc: '开发效率+10%，疲劳速度-10%，降低负面事件概率', slogan: '技术为王，匠心筑梦', effects: { devEfficiency: 10, fatigueSpeed: -10, negativeEventChance: -10 } },
-  { id: 'data_driven', name: '数据驱动', desc: '开发效率+5%，提前3天预知负面事件', slogan: '数据说话，未卜先知', effects: { devEfficiency: 5, predictEvents: 3 } },
-  { id: 'user_first', name: '用户至上', desc: '用户好评如潮事件概率增加，效果x3', slogan: '用户满意，就是胜利', effects: { goodReviewChance: 50, goodReviewMultiplier: 3 } },
-  { id: 'result_oriented', name: '结果导向', desc: '开发效率+50%，疲劳速度+20%，预知事件失效', slogan: '只看结果，不问过程', effects: { devEfficiency: 50, fatigueSpeed: 20, disablePredict: true } }
+  { id: 'free_range', name: '散养文化', desc: '开发效率-20%，疲劳固定为0，出错率-2%', slogan: '自由随性，快乐至上', effects: { devEfficiency: -20, fatigueFixed: true, errorRateBonus: -2 } },
+  { id: 'opportunism', name: '投机主义', desc: '每回合预算+8，负面事件概率+50%，出错率+3%', slogan: '赌一把赢一把', effects: { budgetBonus: 8, negativeEventChance: 50, errorRateBonus: 3 } },
+  { id: 'wolf', name: '狼性文化', desc: '开发效率+60%，疲劳+40%，负面概率+30%，出错率+3%', slogan: '不疯魔不成活', effects: { devEfficiency: 60, fatigueSpeed: 40, negativeEventChance: 30, errorRateBonus: 3 } },
+  { id: 'engineer', name: '工程师文化', desc: '效率+10%，疲劳-10%，负面概率-10%，出错率-2%', slogan: '技术为王，匠心筑梦', effects: { devEfficiency: 10, fatigueSpeed: -10, negativeEventChance: -10, errorRateBonus: -2 } },
+  { id: 'data_driven', name: '数据驱动', desc: '效率+5%，出错率-1%，预知负面事件', slogan: '数据说话，未卜先知', effects: { devEfficiency: 5, predictEvents: 3, errorRateBonus: -1 } },
+  { id: 'user_first', name: '用户至上', desc: '好评如潮概率+50%，效果×3', slogan: '用户满意，就是胜利', effects: { goodReviewChance: 50, goodReviewMultiplier: 3 } },
+  { id: 'result_oriented', name: '结果导向', desc: '效率+50%，疲劳+20%，出错率+2%，预知失效', slogan: '只看结果，不问过程', effects: { devEfficiency: 50, fatigueSpeed: 20, disablePredict: true, errorRateBonus: 2 } }
 ];
 
 // 员工作成模板
@@ -40,14 +40,19 @@ const EMPLOYEE_TEMPLATES = {
 
 // 福利卡配置（全部实现）
 const WELFARE_CARDS = [
-  { id: 'coffee', name: '免费咖啡', desc: '全部门效率提高5%', type: 'buff', duration: -1, cost: 2 },
+  { id: 'coffee', name: '免费咖啡', desc: '全部门效率提高5%（仅本回合）', type: 'buff', duration: 1, cost: 2 },
   { id: 'outing', name: '旅游团建', desc: '恢复全部门所有疲劳度，但团建期间无法进行开发', type: 'special', duration: 1, cost: 5 },
   { id: 'flexible', name: '弹性工作制', desc: '疲劳速度-20%（散养文化时改为+20%效率）', type: 'buff', duration: -1, cost: 0 },
   { id: 'training', name: '技术培训', desc: '出错率降低10%，限用2次', type: 'buff', duration: -1, maxUses: 2, cost: 3 },
   { id: 'gym', name: '健身房会员', desc: '疲劳积累速率-10%', type: 'buff', duration: -1, cost: 1 },
   { id: 'stock', name: '股票期权', desc: '本局内不会触发核心员工离职事件', type: 'buff', duration: -1, cost: 10, oncePerGame: true },
-  { id: 'hackathon', name: '黑客松', desc: '开发效率+80%，持续一个周期，一局限一次', type: 'buff', duration: 1, oncePerGame: true, cost: 6 },
-  { id: 'safety_net', name: '责任兜底', desc: '完成75%指标即算完成，只能在LOC<75%时激活', type: 'special', duration: -1, oncePerGame: true, cost: 6, requireLOCBelow: 0.75 }
+  { id: 'hackathon', name: '黑客松', desc: '开发效率+80%，持续一回合，一局限一次', type: 'buff', duration: 1, oncePerGame: true, cost: 6 },
+  { id: 'safety_net', name: '责任兜底', desc: '完成75%指标即算完成，只能在LOC<75%时激活', type: 'special', duration: -1, oncePerGame: true, cost: 6, requireLOCBelow: 0.75 },
+  // 新增福利卡
+  { id: 'snack', name: '下午茶点心', desc: '全部门效率+3%，疲劳-5%（小额增益）', type: 'buff', duration: 1, cost: 1 },
+  { id: 'overtime', name: '加班补贴', desc: '开发效率+30%，但开发疲劳+15%（高风险）', type: 'buff', duration: 1, cost: 3 },
+  { id: 'code_review', name: '代码审查强化', desc: '全部门出错率-15%，但效率-10%（稳健）', type: 'buff', duration: 1, cost: 2 },
+  { id: 'tech_share', name: '技术分享会', desc: '随机提升某一部门效率+25%（不确定性）', type: 'buff', duration: 1, cost: 2 }
 ];
 
 // 事件配置
@@ -63,7 +68,11 @@ const EVENTS = [
   { id: 'investor', name: '投资人追加投资', desc: '下一个Sprint预算+50%', type: 'positive', effect: { budgetBonus: 50 }, duration: 1, cost: 0 },
   { id: 'open_source', name: '开源社区贡献', desc: '代码量直接加成25%', type: 'positive', effect: { locBonus: 25 }, duration: 1, cost: 0 },
   { id: 'copyright', name: '版权纠纷', desc: '使用可用预算进行一次性固定值支付，不作为对应支付数值不定', type: 'negative', effect: { budgetPenalty: 10 }, duration: 1, cost: 10 },
-  { id: 'good_review', name: '用户好评如潮', desc: '开发效率+25%，35%概率连带触发人员士气高涨', type: 'positive', effect: { devEfficiency: 25, moraleChance: 35 }, duration: 2, cost: 0 }
+  { id: 'good_review', name: '用户好评如潮', desc: '开发效率+25%，35%概率连带触发人员士气高涨', type: 'positive', effect: { devEfficiency: 25, moraleChance: 35 }, duration: 2, cost: 0 },
+  // 出错率专属事件
+  { id: 'bug_outbreak', name: 'Bug大爆发', desc: '代码回退20%产出，出错率+5%。应对：回退和出错率减半', type: 'negative', effect: { locRollback: 20, errorRate: 5 }, duration: 1, cost: 6, highErrorRateTrigger: true },
+  { id: 'customer_complaint', name: '客户投诉', desc: '预算损失10，出错率+3%。应对：损失和出错率减半', type: 'negative', effect: { budgetPenalty: 10, errorRate: 3 }, duration: 1, cost: 5, highErrorRateTrigger: true },
+  { id: 'code_review', name: '代码审查通过', desc: '出错率降低20%，开发效率+10%', type: 'positive', effect: { errorRate: -20, devEfficiency: 10 }, duration: 1, cost: 0, lowErrorRateTrigger: true }
 ];
 
 // 新手引导配置

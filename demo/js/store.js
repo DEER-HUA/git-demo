@@ -27,6 +27,7 @@ const store = reactive({
   budget: 20,
   adjustedSprintTarget: null, // 需求膨胀后的调整目标
   sprintInflationAmount: 0, // 本周期膨胀增量
+  nextSprintStartLOC: 0, // 本周期开始时的累计 LOC（用于计算周期产出）
 
   // 福利系统
   activeWelfare: [],
@@ -81,6 +82,7 @@ const store = reactive({
     this.budget = GAME_CONFIG.initialBudget;
     this.adjustedSprintTarget = null;
     this.sprintInflationAmount = 0;
+    this.nextSprintStartLOC = 0;
     this.activeWelfare = [];
     this.welfareCards = [];
     this.welfareRefreshCount = 0;
@@ -141,7 +143,9 @@ const store = reactive({
         tutorialSteps: this.tutorialSteps,
         gameOver: this.gameOver,
         gameResult: this.gameResult,
-        settlementData: this.settlementData
+        settlementData: this.settlementData,
+        nextSprintStartLOC: this.nextSprintStartLOC,
+        adjustedSprintTarget: this.adjustedSprintTarget
       };
       localStorage.setItem('product_manager_save', JSON.stringify(data));
       this.hasValidSave = true;
@@ -171,6 +175,8 @@ const store = reactive({
         if (this.settlementData === undefined) this.settlementData = null;
         if (this.usedOncePerGame === undefined) this.usedOncePerGame = [];
         if (this.activeEvents === undefined) this.activeEvents = [];
+        if (this.nextSprintStartLOC === undefined) this.nextSprintStartLOC = 0;
+        if (this.adjustedSprintTarget === undefined) this.adjustedSprintTarget = null;
         return true;
       }
     } catch (e) {
