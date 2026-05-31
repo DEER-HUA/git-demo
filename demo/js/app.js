@@ -290,41 +290,6 @@ const ProjectRecruitment = {
 const GameMain = {
   template: `
     <div class="page-container" style="overflow-y: auto; justify-content: flex-start; padding-top: 10px; padding-bottom: 80px;">
-      <!-- 顶部控制栏：音乐和暂停按钮 -->
-      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 400px; margin-bottom: 5px; padding: 0 10px;">
-        <!-- 音乐按钮（居左） -->
-        <button class="music-btn wireframe-btn" style="padding: 4px 8px; min-width: 30px; border-radius: 50%;" @click="toggleMusic">
-          <svg v-if="!musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
-            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-          </svg>
-          <svg v-if="musicMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
-            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-            <line x1="23" y1="17" x2="17" y2="11"/>
-            <line x1="17" y1="17" x2="23" y2="11"/>
-          </svg>
-        </button>
-
-        <!-- 暂停按钮（居右） -->
-        <button class="pause-btn wireframe-btn" style="padding: 4px 8px; min-width: 30px; border-radius: 50%;" @click="togglePauseMenu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
-            <line x1="6" y1="4" x2="6" y2="20"/>
-            <line x1="18" y1="4" x2="18" y2="20"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- 暂停菜单弹出 -->
-      <div v-if="showPauseMenu" style="position: absolute; top: 45px; right: 10px; background: #fff; border: 2px solid #000; padding: 8px; z-index: 9999; min-width: 100px; max-width: 400px;">
-        <div style="padding: 10px; cursor: pointer; border-bottom: 1px solid #000; font-size: 14px;" @click="showHelp">
-          📖 帮助
-        </div>
-        <div style="padding: 10px; cursor: pointer; font-size: 14px;" @click="exitGame">
-          🚪 退出
-        </div>
-      </div>
-
       <!-- 顶部标题栏：显示文化标语 -->
       <div class="culture-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 400px; margin-bottom: 10px; padding: 10px; border: 2px solid #000; background: #f8f8f8;">
         <div class="culture-tag" style="font-size: 14px; font-weight: bold;">
